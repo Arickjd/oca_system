@@ -13,7 +13,15 @@ export default async function EditarPage({ params, searchParams }: { params: Pro
   if (venda && usuario.papel !== "admin") redirect(`/orcamento/${id}`);
   const { retorno } = await searchParams;
   const lista = venda ? "/vendas" : "/orcamentos";
-  const seguro = typeof retorno === "string" && (retorno === lista || retorno.startsWith(`${lista}?`)) ? retorno : lista;
+  const detalhe = `/orcamento/${id}`;
+  const seguro =
+    typeof retorno === "string" &&
+    (retorno === lista ||
+      retorno.startsWith(`${lista}?`) ||
+      retorno === detalhe ||
+      (!venda && retorno === "/orcamentos/recebimento-parcial"))
+      ? retorno
+      : lista;
   const clienteVinculado = pedido.cliente_id ? await getCliente(pedido.cliente_id) : undefined;
   return <EditarOrcamento pedido={pedido} produtos={(await getProdutos()).filter(p => p.ativo)} retorno={seguro} clienteVinculado={clienteVinculado ?? null} />;
 }

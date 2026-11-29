@@ -83,18 +83,133 @@ input[type="search"]::-webkit-search-decoration {
 @keyframes oca-entrada {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-.anim-entrada {
-  animation: oca-entrada 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+
+/* Transição limpa ao trocar de tela. */
+@keyframes oca-pagina {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
+
+/* Abertura de painéis, dropdowns e modais. */
+@keyframes oca-overlay {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes oca-modal {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oca-dropdown {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Feedback pós-ação (toast, barra do carrinho e contador). */
+@keyframes oca-toast {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes oca-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes oca-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.anim-entrada {
+  animation: oca-entrada 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.anim-pagina {
+  animation: oca-pagina 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-overlay {
+  animation: oca-overlay 0.18s ease-out both;
+}
+
+.anim-modal {
+  animation: oca-modal 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-dropdown {
+  animation: oca-dropdown 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-toast {
+  animation: oca-toast 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-pop {
+  animation: oca-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anim-check path {
+  stroke-dasharray: 24;
+  animation: oca-check 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .anim-entrada {
-    animation: none;
+  .anim-entrada,
+  .anim-pagina,
+  .anim-overlay,
+  .anim-modal,
+  .anim-dropdown,
+  .anim-toast,
+  .anim-pop,
+  .anim-check path {
+    animation: none !important;
   }
 }

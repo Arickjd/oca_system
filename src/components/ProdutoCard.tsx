@@ -15,21 +15,33 @@ function Stepper({
   onChange: (q: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-lg bg-slate-100 select-none">
+    <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 select-none">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={() => onChange(qtd - 1)}
-        className="w-9 h-9 grid place-items-center text-xl font-bold text-slate-600 active:scale-90 transition"
+        className="grid h-9 w-10 place-items-center text-lg font-bold text-slate-700 transition hover:bg-slate-200/70 active:scale-90 rounded-l-lg"
       >
         −
       </button>
-      <span className="font-semibold text-slate-900 tabular-nums">{qtd}</span>
+      <input
+        aria-label="Quantidade de pacotes"
+        type="number"
+        inputMode="numeric"
+        min="0"
+        step="1"
+        value={qtd}
+        onChange={(e) => {
+          const valor = Number(e.target.value);
+          if (Number.isFinite(valor) && valor >= 0) onChange(Math.trunc(valor));
+        }}
+        className="w-14 bg-transparent text-center text-sm font-bold tabular-nums text-slate-900 outline-none"
+      />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={() => onChange(qtd + 1)}
-        className="w-9 h-9 grid place-items-center text-xl font-bold text-amber-600 active:scale-90 transition"
+        className="grid h-9 w-10 place-items-center text-lg font-bold text-slate-900 transition hover:bg-slate-200/70 active:scale-90 rounded-r-lg"
       >
         +
       </button>
@@ -51,12 +63,12 @@ function WholesaleControl({
   onChange: (q: number) => void;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 p-2 flex flex-col gap-2">
-      <div>
-        <p className="text-[11px] uppercase tracking-wide text-slate-500">
+    <div className="mt-2.5 flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
           {label}
         </p>
-        <p className="font-semibold text-slate-900 text-sm tabular-nums">
+        <p className="text-sm font-bold tabular-nums text-slate-900">
           {formatBRL(preco)}
         </p>
       </div>
@@ -64,7 +76,7 @@ function WholesaleControl({
         <button
           type="button"
           onClick={onAdd}
-          className="rounded-lg bg-slate-900 text-white text-sm font-medium py-2 active:scale-95 transition"
+          className="rounded-lg bg-slate-900 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98]"
         >
           Adicionar
         </button>
@@ -75,11 +87,7 @@ function WholesaleControl({
   );
 }
 
-export function ProdutoCard({
-  produto,
-}: {
-  produto: Produto;
-}) {
+export function ProdutoCard({ produto }: { produto: Produto }) {
   const { quantidadeDe, adicionar, definirQuantidade } = useCart();
   const qtdPack = quantidadeDe(produto.id);
   // Saldo informativo: nunca bloqueia a venda (a baixa ocorre na efetivação).
@@ -98,27 +106,57 @@ export function ProdutoCard({
     });
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-col gap-3">
+    <div
+      className={`flex flex-col justify-between gap-2 rounded-2xl border bg-white p-3.5 shadow-xs transition duration-150 ${
+        qtdPack > 0
+          ? "border-slate-900 ring-1 ring-slate-900/10"
+          : "border-slate-200 hover:border-slate-300"
+      }`}
+    >
       <div className="flex gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imagemDoProduto(produto)}
           alt=""
-          className="w-14 h-14 rounded-lg object-cover bg-slate-100 shrink-0"
+          className="h-14 w-14 shrink-0 rounded-xl bg-slate-100 object-cover"
         />
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-slate-900 text-sm leading-tight line-clamp-2">
-            {produto.nome}
-          </h3>
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="line-clamp-2 text-sm font-semibold leading-tight text-slate-900">
+              {produto.nome}
+            </h3>
+            {qtdPack > 0 && (
+              <span
+                key={qtdPack}
+                className="anim-pop shrink-0 rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white"
+              >
+                {qtdPack}×
+              </span>
+            )}
+          </div>
           {produto.descricao && (
-            <p className="text-xs text-slate-500 mt-0.5 whitespace-pre-wrap break-words">{produto.descricao}</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-500">
+              {produto.descricao}
+            </p>
           )}
           {situacao !== "nao-controlado" && (
-            <p className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-              situacao === "negativo" || situacao === "zerado" ? "bg-red-100 text-red-800"
-                : situacao === "baixo" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
-            }`}>
-              Estoque: {saldo} un{situacao === "negativo" ? " · negativo" : situacao === "zerado" ? " · zerado" : situacao === "baixo" ? " · baixo" : ""}
+            <p
+              className={`mt-1.5 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                situacao === "negativo" || situacao === "zerado"
+                  ? "bg-red-50 text-red-700"
+                  : situacao === "baixo"
+                    ? "bg-amber-50 text-amber-800"
+                    : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Estoque: {saldo} un
+              {situacao === "negativo"
+                ? " · negativo"
+                : situacao === "zerado"
+                  ? " · zerado"
+                  : situacao === "baixo"
+                    ? " · baixo"
+                    : ""}
             </p>
           )}
         </div>
@@ -127,7 +165,7 @@ export function ProdutoCard({
       <div>
         <RentabilidadeProduto venda={produto.preco_pack} custo={produto.custo_pack} />
         <WholesaleControl
-          label={`Atacado · pacote com ${produto.pack_quantidade}`}
+          label={`Pacote · ${produto.pack_quantidade} ${produto.pack_quantidade === 1 ? "un" : "un"}`}
           preco={produto.preco_pack}
           qtd={qtdPack}
           onAdd={addPacote}

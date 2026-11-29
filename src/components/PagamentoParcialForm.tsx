@@ -6,6 +6,7 @@ import { formatBRL } from "@/lib/format";
 import { dataDoLembrete } from "@/lib/pagamentos";
 import { dataCurta, diaLocal } from "@/lib/periodoOrcamentos";
 import type { FormaPagamento } from "@/lib/types";
+import { useFeedback } from "./FeedbackToast";
 
 const formas: { valor: FormaPagamento; nome: string }[] = [
   { valor: "pix", nome: "Pix" },
@@ -23,6 +24,7 @@ export function PagamentoParcialForm({ id, restante, revisao, onFechar }: {
   onFechar?: () => void;
 }) {
   const router = useRouter();
+  const { avisar } = useFeedback();
   const [valor, setValor] = useState("");
   const [forma, setForma] = useState<FormaPagamento>("pix");
   const [lembrete, setLembrete] = useState<Lembrete>("nenhum");
@@ -56,6 +58,7 @@ export function PagamentoParcialForm({ id, restante, revisao, onFechar }: {
         const corpo = await res.json().catch(() => ({}));
         throw new Error(corpo.error || "Não foi possível registrar o recebimento parcial.");
       }
+      avisar(`Recebimento parcial de ${formatBRL(numero)} registrado.`);
       router.refresh();
       onFechar?.();
     } catch (error) {
@@ -65,48 +68,99 @@ export function PagamentoParcialForm({ id, restante, revisao, onFechar }: {
     }
   }
 
-  return <form onSubmit={enviar} className="mt-3 rounded-xl border border-amber-300 bg-amber-50/60 p-3">
-    <div className="flex flex-wrap items-baseline justify-between gap-1">
-      <h3 className="text-sm font-bold text-amber-900">Pagamento parcial</h3>
-      <span className="text-xs text-amber-900">Falta receber <strong className="tabular-nums">{formatBRL(restante)}</strong></span>
-    </div>
-
-    <label className="mt-3 block text-xs font-semibold text-slate-700" htmlFor={`parcial-valor-${id}`}>Valor pago agora (R$)</label>
-    <input id={`parcial-valor-${id}`} value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off"
-      className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base tabular-nums outline-none focus:border-amber-600" />
-
-    <fieldset className="mt-3">
-      <legend className="text-xs font-semibold text-slate-700">Forma de pagamento</legend>
-      <div className="mt-1 grid grid-cols-3 gap-2">
-        {formas.map(opcao => <button key={opcao.valor} type="button" onClick={() => setForma(opcao.valor)} aria-pressed={forma === opcao.valor}
-          className={`min-h-10 rounded-lg border px-2 py-2 text-sm font-semibold transition ${forma === opcao.valor ? "border-amber-700 bg-amber-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-amber-500"}`}>
-          {opcao.nome}
-        </button>)}
+  return (
+    <form onSubmit={enviar} className="anim-dropdown mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-1">
+        <h3 className="text-sm font-bold text-slate-900">Pagamento parcial</h3>
+        <span className="text-xs text-slate-600">
+          Falta receber <strong className="tabular-nums text-slate-900">{formatBRL(restante)}</strong>
+        </span>
       </div>
-    </fieldset>
 
-    <label className="mt-3 block text-xs font-semibold text-slate-700" htmlFor={`parcial-lembrete-${id}`}>Lembrete para receber o restante (opcional)</label>
-    <select id={`parcial-lembrete-${id}`} value={lembrete} onChange={e => setLembrete(e.target.value as Lembrete)}
-      className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-600">
-      <option value="nenhum">Sem lembrete</option>
-      <option value="semana">Em 1 semana</option>
-      <option value="mes">Em 1 mês</option>
-      <option value="data">Escolher data</option>
-    </select>
+      <label className="mt-3 block text-xs font-semibold text-slate-700" htmlFor={`parcial-valor-${id}`}>
+        Valor pago agora (R$)
+      </label>
+      <input
+        id={`parcial-valor-${id}`}
+        value={valor}
+        onChange={e => setValor(e.target.value)}
+        inputMode="decimal"
+        placeholder="0,00"
+        autoComplete="off"
+        className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base tabular-nums outline-none transition focus:border-slate-900"
+      />
 
-    {lembrete === "data" && <input type="date" value={data} min={hoje} onChange={e => setData(e.target.value)} aria-label="Data do lembrete"
-      className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-600" />}
+      <fieldset className="mt-3">
+        <legend className="text-xs font-semibold text-slate-700">Forma de pagamento</legend>
+        <div className="mt-1 grid grid-cols-3 gap-2">
+          {formas.map(opcao => (
+            <button
+              key={opcao.valor}
+              type="button"
+              onClick={() => setForma(opcao.valor)}
+              aria-pressed={forma === opcao.valor}
+              className={`min-h-10 rounded-lg border px-2 py-2 text-sm font-semibold transition ${
+                forma === opcao.valor
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-300 bg-white text-slate-700 hover:border-slate-500"
+              }`}
+            >
+              {opcao.nome}
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
-    {previa && <p className="mt-1 text-xs text-slate-600">Aviso para receber até <strong>{dataCurta(previa)}</strong>.</p>}
-    {erro && <p role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
+      <label className="mt-3 block text-xs font-semibold text-slate-700" htmlFor={`parcial-lembrete-${id}`}>
+        Lembrete para receber o restante (opcional)
+      </label>
+      <select
+        id={`parcial-lembrete-${id}`}
+        value={lembrete}
+        onChange={e => setLembrete(e.target.value as Lembrete)}
+        className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-slate-900"
+      >
+        <option value="nenhum">Sem lembrete</option>
+        <option value="semana">Em 1 semana</option>
+        <option value="mes">Em 1 mês</option>
+        <option value="data">Escolher data</option>
+      </select>
 
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button type="submit" disabled={enviando}
-        className="min-h-11 rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-800 disabled:opacity-60">
-        {enviando ? "Registrando…" : "Confirmar recebimento"}
-      </button>
-      {onFechar && <button type="button" onClick={onFechar} className="min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 underline">Cancelar</button>}
-    </div>
-    <p className="mt-2 text-xs text-slate-500">O orçamento continua em aberto na aba “Recebimento parcial” até a quitação.</p>
-  </form>;
+      {lembrete === "data" && (
+        <input
+          type="date"
+          value={data}
+          min={hoje}
+          onChange={e => setData(e.target.value)}
+          aria-label="Data do lembrete"
+          className="mt-2 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-slate-900"
+        />
+      )}
+
+      {previa && <p className="mt-1.5 text-xs text-slate-600">Aviso para receber até <strong>{dataCurta(previa)}</strong>.</p>}
+      {erro && <p role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="submit"
+          disabled={enviando}
+          className="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60"
+        >
+          {enviando ? "Registrando…" : "Confirmar recebimento"}
+        </button>
+        {onFechar && (
+          <button
+            type="button"
+            onClick={onFechar}
+            className="min-h-11 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 underline hover:text-slate-900"
+          >
+            Cancelar
+          </button>
+        )}
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        O orçamento permanece aberto na aba “Recebimento parcial” até a quitação.
+      </p>
+    </form>
+  );
 }

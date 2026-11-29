@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 export default async function ProdutosPage({
   searchParams,
 }: {
-  searchParams: Promise<{ categoria?: string }>;
+  searchParams: Promise<{ categoria?: string; q?: string; modo?: string }>;
 }) {
-  const { categoria } = await searchParams;
+  const { categoria, q, modo } = await searchParams;
   const [produtos, categorias] = await Promise.all([
     getProdutos(),
     getCategorias(),
@@ -19,6 +19,8 @@ export default async function ProdutosPage({
       produtos={produtos.filter((p) => p.ativo)}
       categorias={categorias.filter((c) => c.ativo)}
       categoriaInicial={categoria ?? ""}
+      buscaInicial={q ?? ""}
+      modoVenda={modo === "venda"}
     />
   );
 }
