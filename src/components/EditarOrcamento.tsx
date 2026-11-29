@@ -6,12 +6,14 @@ import type { Cliente, Pedido, Produto } from "@/lib/types";
 import { formatBRL } from "@/lib/format";
 import { produtoCombina } from "@/lib/busca";
 import { CampoNomeCliente } from "@/components/CampoNomeCliente";
+import { useFeedback } from "@/components/FeedbackToast";
 
 type Linha = { chave: string; id?: string; produto_id: string; produto_nome: string; modo: "pacote" | "unidade"; pack_quantidade: string; quantidade: string; preco_unitario: string; preco_original: number; custo_unitario: number | null };
-const campo = "mt-1 w-full min-w-0 rounded-xl border border-slate-300 bg-white p-2.5 text-sm";
+const campo = "mt-1 w-full min-w-0 rounded-xl border border-slate-300 bg-white p-2.5 text-sm outline-none transition focus:border-slate-900";
 
 export function EditarOrcamento({ pedido, produtos, retorno, clienteVinculado }: { pedido: Pedido; produtos: Produto[]; retorno: string; clienteVinculado?: Cliente | null }) {
   const router = useRouter();
+  const { avisar } = useFeedback();
   const venda = pedido.status_pagamento === "finalizado";
   const [cliente, setCliente] = useState(pedido.cliente_nome);
   const [telefone, setTelefone] = useState(pedido.telefone);
@@ -41,6 +43,7 @@ export function EditarOrcamento({ pedido, produtos, retorno, clienteVinculado }:
           itens: itens.map(it => ({ id: it.id, produto_id: it.produto_id, produto_nome: it.produto_nome, modo: it.modo,
             pack_quantidade: Number(it.pack_quantidade), quantidade: Number(it.quantidade), preco_unitario: Number(it.preco_unitario) })) }) });
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.error || "Não foi possível salvar."); }
+      avisar(`${venda ? "Venda" : "Orçamento"} #${pedido.numero} atualizado.`);
       router.push(retorno); router.refresh();
     } catch (error) { setErro(error instanceof Error ? error.message : "Falha ao salvar."); setSalvando(false); }
   }

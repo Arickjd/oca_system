@@ -8,10 +8,10 @@ import { formasPagamento } from "@/lib/periodoOrcamentos";
 export const dynamic = "force-dynamic";
 
 const badge = (pedido: { status_pagamento?: string }) => pedido.status_pagamento === "finalizado"
-  ? "bg-sky-100 text-sky-900"
+  ? "bg-slate-100 text-slate-800"
   : pedido.status_pagamento === "parcial"
-    ? "bg-amber-200 text-amber-950"
-    : "bg-amber-100 text-amber-800";
+    ? "bg-amber-100 text-amber-900"
+    : "bg-slate-100 text-slate-700";
 
 const rotulo = (pedido: { status_pagamento?: string; forma_pagamento?: keyof typeof formasPagamento }) => pedido.status_pagamento === "finalizado"
   ? `Venda${pedido.forma_pagamento ? ` · ${formasPagamento[pedido.forma_pagamento]}` : ""}`
@@ -32,7 +32,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
       <Link href="/clientes" className="text-sm underline text-slate-600">Voltar aos clientes</Link>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-amber-100 text-xl font-bold text-amber-800">{cliente.nome[0]}</span>
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-xl font-bold text-white">{cliente.nome[0]}</span>
           <div>
             <h1 className="text-2xl font-bold leading-tight text-slate-900">{cliente.nome}</h1>
             <p className="mt-0.5 text-sm text-slate-500">{cliente.telefone || "Telefone não informado"}{cliente.documento ? ` · ${cliente.documento}` : ""}</p>
@@ -44,9 +44,9 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
     </div>
 
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-      <div className="anim-entrada rounded-2xl border border-amber-200 bg-white p-3.5 shadow-sm" style={{ animationDelay: "60ms" }}><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Orçamentos</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{pedidos.length}</p><p className="mt-0.5 text-[11px] text-slate-500">{ultima ? `último em ${formatData(ultima)}` : "nenhum registro"}</p></div>
-      <div className="anim-entrada rounded-2xl border border-sky-200 bg-white p-3.5 shadow-sm" style={{ animationDelay: "100ms" }}><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vendas</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{vendas.length}</p><p className="mt-0.5 text-[11px] text-slate-500">pagamentos finalizados</p></div>
-      <div className="anim-entrada col-span-2 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-sm sm:col-span-1" style={{ animationDelay: "140ms" }}><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total comprado</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{formatBRL(total)}</p><p className="mt-0.5 text-[11px] text-slate-500">somente vendas finalizadas</p></div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Orçamentos</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{pedidos.length}</p><p className="mt-0.5 text-[11px] text-slate-500">{ultima ? `último em ${formatData(ultima)}` : "nenhum registro"}</p></div>
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vendas</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{vendas.length}</p><p className="mt-0.5 text-[11px] text-slate-500">pagamentos finalizados</p></div>
+      <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:col-span-1"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total comprado</p><p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">{formatBRL(total)}</p><p className="mt-0.5 text-[11px] text-slate-500">somente vendas finalizadas</p></div>
     </div>
 
     {cliente.observacao && <div className="anim-entrada rounded-2xl border border-slate-200 bg-white p-4" style={{ animationDelay: "180ms" }}>

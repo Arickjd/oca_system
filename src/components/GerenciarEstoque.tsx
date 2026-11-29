@@ -7,8 +7,9 @@ import type { MovimentoEstoque, SaldoEstoque } from "@/lib/estoque";
 import { ROTULOS_MOVIMENTO } from "@/lib/estoque";
 import { produtoCombina } from "@/lib/busca";
 import { formatData } from "@/lib/format";
+import { useFeedback } from "./FeedbackToast";
 
-const campo = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5";
+const campo = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-slate-900";
 
 const BADGE: Record<SaldoEstoque["situacao"], { texto: string; classe: string }> = {
   negativo: { texto: "Negativo", classe: "bg-red-100 text-red-800" },
@@ -27,6 +28,7 @@ export function GerenciarEstoque({ saldos, categorias, movimentos, admin, produt
   saldos: SaldoEstoque[]; categorias: Categoria[]; movimentos: MovimentoEstoque[]; admin: boolean; produtoFiltrado?: string;
 }) {
   const router = useRouter();
+  const { avisar } = useFeedback();
   const [busca, setBusca] = useState("");
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -37,7 +39,6 @@ export function GerenciarEstoque({ saldos, categorias, movimentos, admin, produt
   const [motivo, setMotivo] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
-  const [sucesso, setSucesso] = useState("");
 
   const nomesCategorias = useMemo(() => new Map(categorias.map(c => [c.id, c.nome])), [categorias]);
   const lista = useMemo(() => saldos
@@ -58,7 +59,7 @@ export function GerenciarEstoque({ saldos, categorias, movimentos, admin, produt
 
   function abrirFormulario(id: string) {
     setAbertoId(atual => atual === id ? null : id);
-    setTipo("entrada"); setQuantidade(""); setModo("pacote"); setMotivo(""); setErro(""); setSucesso("");
+    setTipo("entrada"); setQuantidade(""); setModo("pacote"); setMotivo(""); setErro("");
   }
 
   async function registrar(e: FormEvent) {
@@ -72,123 +73,239 @@ export function GerenciarEstoque({ saldos, categorias, movimentos, admin, produt
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Não foi possível registrar a movimentação.");
-      setSucesso(`${ROTULOS_MOVIMENTO[tipo as keyof typeof ROTULOS_MOVIMENTO]} registrada: saldo de ${data.movimento.saldo_apos} unidade(s) em ${aberto.produto.nome}.`);
+      avisar(`${ROTULOS_MOVIMENTO[tipo]} registrada · saldo: ${data.movimento.saldo_apos} un.`);
       setAbertoId(null); setQuantidade(""); setMotivo("");
       router.refresh();
     } catch (error) { setErro(error instanceof Error ? error.message : "Falha ao registrar."); }
     finally { setSalvando(false); }
   }
 
-  return <section className="flex flex-col gap-4">
-    <Link href="/home" className="text-sm underline">Página inicial</Link>
-    <h1 className="text-xl font-bold">Gerenciar estoque</h1>
-    <p className="text-sm text-slate-500">
-      {controlados} de {saldos.length} produto(s) com controle de estoque
-      {atencao > 0 && <> · <span className="font-semibold text-amber-700">{atencao} precisando de atenção</span></>}.
-      A venda efetivada baixa o estoque automaticamente; entradas, ajustes e perdas são registrados aqui{admin ? "" : " pelo administrador"}.
-    </p>
-    {sucesso && <p role="status" className="text-sm text-green-700">{sucesso}</p>}
-    <label>Buscar produto<input type="search" className={campo} value={busca} onChange={e => setBusca(e.target.value)} /></label>
-    <div className="flex flex-wrap gap-2">
-      {([["todos", "Todos"], ["atencao", `Atenção${atencao ? ` (${atencao})` : ""}`], ["controlados", "Controlados"], ["sem-controle", "Sem controle"]] as [Filtro, string][]).map(([valor, rotulo]) =>
-        <button key={valor} type="button" aria-pressed={filtro === valor} onClick={() => setFiltro(valor)}
-          className={`rounded-full border px-3 py-2 text-sm ${filtro === valor ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-900"}`}>
-          {rotulo}
-        </button>)}
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {[{ id: null, nome: "Todas categorias" }, ...categorias].map(c =>
-        <button key={c.id ?? "todas"} type="button" aria-pressed={categoria === c.id} onClick={() => setCategoria(c.id)}
-          className={`rounded-full border px-3 py-1.5 text-xs ${categoria === c.id ? "border-amber-500 bg-amber-50 text-amber-900" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"}`}>
-          {c.nome}
-        </button>)}
-    </div>
-    <p role="status" className="text-sm text-slate-500">{lista.length} de {saldos.length} produto(s)</p>
-    {!lista.length && <p>Nenhum produto encontrado.</p>}
-    <ul className="flex flex-col gap-2">
-      {lista.map(s => {
-        const badge = BADGE[s.situacao];
-        return <li key={s.produto.id} className="rounded-xl border border-slate-200 bg-white p-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-semibold break-words">{s.produto.nome}</p>
-              <p className="text-xs text-slate-500">{nomesCategorias.get(s.produto.categoria_id) ?? "Outros"} · {s.produto.pack_quantidade} un/pacote</p>
-            </div>
-            <div className="shrink-0 text-right">
-              {s.saldo === null
-                ? <p className="text-lg font-bold text-slate-400">---</p>
-                : <>
-                  <p className={`text-lg font-bold tabular-nums ${s.saldo < 0 ? "text-red-700" : s.saldo === 0 ? "text-red-600" : "text-slate-900"}`}>{s.saldo} un</p>
-                  {s.pacotes !== null && <p className="text-xs text-slate-500 tabular-nums">≈ {s.pacotes} pacote(s)</p>}
-                </>}
-              {badge.texto && <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.classe}`}>{badge.texto}</span>}
-            </div>
+  return (
+    <section className="flex flex-col gap-5 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+              <path d="M3 21V8l9-5 9 5v13M7 21v-9h10v9m-10-5h10M3 21h18" />
+            </svg>
+          </span>
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Controle</p>
+            <h1 className="text-2xl font-bold leading-tight text-slate-900">Gerenciar estoque</h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              {controlados} de {saldos.length} controlados
+              {atencao > 0 && <> · <span className="font-semibold text-amber-800">{atencao} em atenção</span></>}
+            </p>
           </div>
-          {admin && <div className="mt-2 flex items-center gap-3 text-sm">
-            <button type="button" onClick={() => abrirFormulario(s.produto.id)} aria-expanded={abertoId === s.produto.id}
-              className="underline text-slate-700">{abertoId === s.produto.id ? "Fechar" : "Movimentar"}</button>
-            <Link href={`/gerenciar-estoque?produto=${s.produto.id}#historico`} className="underline text-slate-500">Histórico</Link>
-          </div>}
-          {admin && abertoId === s.produto.id && aberto && <form onSubmit={registrar} className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3">
-            <div className="grid grid-cols-3 gap-2">
-              {([["entrada", "Entrada"], ["ajuste", "Ajuste"], ["perda", "Perda"]] as [TipoForm, string][]).map(([valor, rotulo]) =>
-                <button key={valor} type="button" aria-pressed={tipo === valor} onClick={() => { setTipo(valor); setErro(""); }}
-                  className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold ${tipo === valor ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700"}`}>
-                  {rotulo}
-                </button>)}
-            </div>
-            {tipo === "ajuste"
-              ? <label className="text-sm">Saldo contado (unidades)<input required type="number" min="0" step="1" inputMode="numeric" className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} /></label>
-              : <>
-                <label className="text-sm">Quantidade<input required type="number" min="1" step="1" inputMode="numeric" className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} /></label>
-                <div className="grid grid-cols-2 gap-2">
-                  {([["pacote", `Pacotes (${s.produto.pack_quantidade} un)`], ["unidade", "Unidades"]] as ["unidade" | "pacote", string][]).map(([valor, rotulo]) =>
-                    <button key={valor} type="button" aria-pressed={modo === valor} onClick={() => setModo(valor)}
-                      className={`min-h-10 rounded-lg border px-2 py-2 text-xs ${modo === valor ? "border-amber-500 bg-amber-50 text-amber-900 font-semibold" : "border-slate-300 bg-white text-slate-600"}`}>
-                      {rotulo}
-                    </button>)}
-                </div>
-              </>}
-            <label className="text-sm">Motivo{tipo === "ajuste" ? " (obrigatório)" : " (opcional)"}
-              <input maxLength={200} className={campo} placeholder={tipo === "entrada" ? "Ex.: compra do fornecedor X" : tipo === "ajuste" ? "Ex.: contagem de inventário" : "Ex.: garrafas quebradas"} value={motivo} onChange={e => setMotivo(e.target.value)} />
-            </label>
-            {tipo === "ajuste" && <p className="text-xs text-slate-500">O ajuste define o saldo exato do produto; a diferença entra no histórico.</p>}
-            {erro && <p role="alert" className="text-sm text-red-600">{erro}</p>}
-            <button disabled={salvando} className="rounded-xl bg-slate-900 p-3 text-sm font-semibold text-white disabled:opacity-50">{salvando ? "Registrando…" : "Registrar movimentação"}</button>
-          </form>}
-        </li>;
-      })}
-    </ul>
-    <section id="historico" className="rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="font-bold">{produtoFiltrado ? `Movimentações — ${produtoFiltrado}` : "Últimas movimentações"}</h2>
-          <p className="mt-0.5 text-xs text-slate-500">Vendas efetivadas, entradas, ajustes, perdas e estornos — mais recentes primeiro.</p>
         </div>
-        {produtoFiltrado && <Link href="/gerenciar-estoque#historico" className="shrink-0 text-sm underline text-slate-600">Ver todas</Link>}
+        <Link href="/home" className="text-sm font-medium text-slate-600 underline hover:text-slate-900">
+          Painel inicial
+        </Link>
       </div>
-      {!movimentos.length && <p className="mt-3 text-sm text-slate-500">Nenhuma movimentação registrada ainda.</p>}
-      <ul className="mt-2 divide-y divide-slate-100">
-        {movimentos.map(m => <li key={m.id} className="py-2.5">
-          <details>
-            <summary className="cursor-pointer list-none">
-              <span className="flex items-start justify-between gap-3">
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold break-words">{ROTULOS_MOVIMENTO[m.tipo]} - {m.produto_nome}</span>
-                  <span className="block text-xs text-slate-500">{formatData(m.em)}{m.registrado_por ? ` · ${m.registrado_por.nome}` : ""}{m.pedido_numero ? ` · Venda #${m.pedido_numero}` : ""}</span>
-                </span>
-                <span className={`shrink-0 text-sm font-bold tabular-nums ${m.quantidade < 0 ? "text-red-700" : "text-green-700"}`}>{sinal(m.quantidade)} un</span>
-              </span>
-            </summary>
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-slate-50 p-3 text-xs">
-              <dt className="font-semibold text-slate-600">Saldo após</dt><dd className="tabular-nums">{m.saldo_apos} unidade(s)</dd>
-              {m.motivo && <><dt className="font-semibold text-slate-600">Motivo</dt><dd>{m.motivo}</dd></>}
-              {m.pedido_numero !== undefined && <><dt className="font-semibold text-slate-600">Venda</dt><dd>#{m.pedido_numero}</dd></>}
-              {m.registrado_por && <><dt className="font-semibold text-slate-600">Registrado por</dt><dd>{m.registrado_por.nome}</dd></>}
-            </dl>
-          </details>
-        </li>)}
-      </ul>
+
+      <div className="relative">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          type="search"
+          aria-label="Buscar produto"
+          placeholder="Buscar produto ou código…"
+          className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-10 py-2.5 text-sm outline-none transition focus:border-slate-900"
+          value={busca}
+          onChange={e => setBusca(e.target.value)}
+        />
+        {busca && (
+          <button
+            type="button"
+            aria-label="Limpar busca"
+            onClick={() => setBusca("")}
+            className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {([["todos", "Todos"], ["atencao", `Atenção${atencao ? ` (${atencao})` : ""}`], ["controlados", "Controlados"], ["sem-controle", "Sem controle"]] as [Filtro, string][]).map(([valor, rotulo]) => (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={filtro === valor}
+              onClick={() => setFiltro(valor)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                filtro === valor
+                  ? "border-slate-900 bg-slate-900 text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+              }`}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[{ id: null, nome: "Todas categorias" }, ...categorias].map(c => (
+            <button
+              key={c.id ?? "todas"}
+              type="button"
+              aria-pressed={categoria === c.id}
+              onClick={() => setCategoria(c.id)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                categoria === c.id
+                  ? "border-slate-700 bg-slate-200 text-slate-900"
+                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+              }`}
+            >
+              {c.nome}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <p role="status" className="text-xs font-medium text-slate-500">{lista.length} de {saldos.length} produto(s)</p>
+
+      {!lista.length ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-500">
+          Nenhum produto encontrado.
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {lista.map(s => {
+            const badge = BADGE[s.situacao];
+            return (
+              <li key={s.produto.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-semibold text-slate-900">{s.produto.nome}</p>
+                    <p className="text-xs text-slate-500">{nomesCategorias.get(s.produto.categoria_id) ?? "Outros"} · {s.produto.pack_quantidade} un/pacote</p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {s.saldo === null ? (
+                      <p className="text-lg font-bold text-slate-400">---</p>
+                    ) : (
+                      <>
+                        <p className={`text-lg font-bold tabular-nums ${s.saldo < 0 ? "text-red-700" : s.saldo === 0 ? "text-red-600" : "text-slate-900"}`}>{s.saldo} un</p>
+                        {s.pacotes !== null && <p className="text-xs tabular-nums text-slate-500">≈ {s.pacotes} pacote(s)</p>}
+                      </>
+                    )}
+                    {badge.texto && <span className={`mt-0.5 inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${badge.classe}`}>{badge.texto}</span>}
+                  </div>
+                </div>
+                {admin && (
+                  <div className="mt-2.5 flex items-center gap-3 border-t border-slate-100 pt-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => abrirFormulario(s.produto.id)}
+                      aria-expanded={abertoId === s.produto.id}
+                      className="font-semibold text-slate-800 underline hover:text-slate-950"
+                    >
+                      {abertoId === s.produto.id ? "Fechar" : "Movimentar"}
+                    </button>
+                    <Link href={`/gerenciar-estoque?produto=${s.produto.id}#historico`} className="font-medium text-slate-500 underline hover:text-slate-800">
+                      Histórico
+                    </Link>
+                  </div>
+                )}
+                {admin && abertoId === s.produto.id && aberto && (
+                  <form onSubmit={registrar} className="anim-dropdown mt-3 flex flex-col gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <div className="grid grid-cols-3 gap-2">
+                      {([["entrada", "Entrada"], ["ajuste", "Ajuste"], ["perda", "Perda"]] as [TipoForm, string][]).map(([valor, rotulo]) => (
+                        <button
+                          key={valor}
+                          type="button"
+                          aria-pressed={tipo === valor}
+                          onClick={() => { setTipo(valor); setErro(""); }}
+                          className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                            tipo === valor ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-700 hover:border-slate-500"
+                          }`}
+                        >
+                          {rotulo}
+                        </button>
+                      ))}
+                    </div>
+                    {tipo === "ajuste" ? (
+                      <label className="text-xs font-semibold text-slate-700">
+                        Saldo contado (unidades)
+                        <input required type="number" min="0" step="1" inputMode="numeric" className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} />
+                      </label>
+                    ) : (
+                      <>
+                        <label className="text-xs font-semibold text-slate-700">
+                          Quantidade
+                          <input required type="number" min="1" step="1" inputMode="numeric" className={campo} value={quantidade} onChange={e => setQuantidade(e.target.value)} />
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {([["pacote", `Pacotes (${s.produto.pack_quantidade} un)`], ["unidade", "Unidades"]] as ["unidade" | "pacote", string][]).map(([valor, rotulo]) => (
+                            <button
+                              key={valor}
+                              type="button"
+                              aria-pressed={modo === valor}
+                              onClick={() => setModo(valor)}
+                              className={`min-h-10 rounded-lg border px-2 py-2 text-xs font-semibold transition ${
+                                modo === valor ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-600"
+                              }`}
+                            >
+                              {rotulo}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <label className="text-xs font-semibold text-slate-700">
+                      Motivo{tipo === "ajuste" ? " (obrigatório)" : " (opcional)"}
+                      <input maxLength={200} className={campo} placeholder={tipo === "entrada" ? "Ex.: compra do fornecedor X" : tipo === "ajuste" ? "Ex.: contagem de inventário" : "Ex.: garrafas quebradas"} value={motivo} onChange={e => setMotivo(e.target.value)} />
+                    </label>
+                    {tipo === "ajuste" && <p className="text-xs text-slate-500">Define o saldo exato do produto; a diferença entra no histórico.</p>}
+                    {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+                    <button disabled={salvando} className="min-h-11 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50">
+                      {salvando ? "Registrando…" : "Registrar movimentação"}
+                    </button>
+                  </form>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <section id="historico" className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="font-bold text-slate-900">{produtoFiltrado ? `Movimentações — ${produtoFiltrado}` : "Últimas movimentações"}</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Vendas efetivadas, entradas, ajustes, perdas e estornos.</p>
+          </div>
+          {produtoFiltrado && <Link href="/gerenciar-estoque#historico" className="shrink-0 text-xs font-semibold text-slate-600 underline hover:text-slate-900">Ver todas</Link>}
+        </div>
+        {!movimentos.length && <p className="mt-3 text-sm text-slate-500">Nenhuma movimentação registrada ainda.</p>}
+        <ul className="mt-2 divide-y divide-slate-100">
+          {movimentos.map(m => (
+            <li key={m.id} className="py-2.5">
+              <details>
+                <summary className="cursor-pointer list-none">
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block break-words text-sm font-semibold text-slate-900">{ROTULOS_MOVIMENTO[m.tipo]} - {m.produto_nome}</span>
+                      <span className="block text-xs text-slate-500">{formatData(m.em)}{m.registrado_por ? ` · ${m.registrado_por.nome}` : ""}{m.pedido_numero ? ` · Venda #${m.pedido_numero}` : ""}</span>
+                    </span>
+                    <span className={`shrink-0 text-sm font-bold tabular-nums ${m.quantidade < 0 ? "text-red-700" : "text-emerald-700"}`}>{sinal(m.quantidade)} un</span>
+                  </span>
+                </summary>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-slate-50 p-3 text-xs">
+                  <dt className="font-semibold text-slate-600">Saldo após</dt><dd className="tabular-nums text-slate-800">{m.saldo_apos} unidade(s)</dd>
+                  {m.motivo && <><dt className="font-semibold text-slate-600">Motivo</dt><dd className="text-slate-800">{m.motivo}</dd></>}
+                  {m.pedido_numero !== undefined && <><dt className="font-semibold text-slate-600">Venda</dt><dd className="text-slate-800">#{m.pedido_numero}</dd></>}
+                  {m.registrado_por && <><dt className="font-semibold text-slate-600">Registrado por</dt><dd className="text-slate-800">{m.registrado_por.nome}</dd></>}
+                </dl>
+              </details>
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
-  </section>;
+  );
 }

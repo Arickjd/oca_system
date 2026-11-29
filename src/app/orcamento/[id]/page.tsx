@@ -17,27 +17,39 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export default async function OrcamentoPage({ params }: Params) {
-  await exigirSessao();
+  const { usuario } = await exigirSessao();
   const { id } = await params;
   const [pedido, config] = await Promise.all([getPedido(id), getConfig()]);
   if (!pedido) notFound();
-
+  const podeEditar = pedido.status_pagamento !== "finalizado" || usuario.papel === "admin";
 
   return (
-    <div className="min-h-dvh bg-slate-100">
-      {/* Barra de ações (não imprime) */}
-      <div className="no-print sticky top-0 z-20 bg-slate-100/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-[210mm] mx-auto px-3 py-3">
-          <Link href={pedido.status_pagamento === "finalizado" ? "/vendas" : "/orcamentos"} className="inline-block mb-3 text-sm underline">{pedido.status_pagamento === "finalizado" ? "Voltar às vendas" : "Voltar aos orçamentos"}</Link>
+    <div className="min-h-dvh bg-[#f4f5f7]">
+      {/* Barra de ações opaca (não imprime) */}
+      <div className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)]">
+        <div className="mx-auto max-w-[210mm] px-3 py-3">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <Link
+              href={pedido.status_pagamento === "finalizado" ? "/vendas" : pedido.status_pagamento === "parcial" ? "/orcamentos/recebimento-parcial" : "/orcamentos"}
+              className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 transition hover:text-slate-900"
+            >
+              <span aria-hidden="true">←</span>
+              {pedido.status_pagamento === "finalizado" ? "Voltar às vendas" : pedido.status_pagamento === "parcial" ? "Voltar aos parciais" : "Voltar aos orçamentos"}
+            </Link>
+            <Link href="/home" className="text-xs font-medium text-slate-500 underline hover:text-slate-800">
+              Painel inicial
+            </Link>
+          </div>
           <ReciboAcoes
             key={pedido.revisao ?? 0}
             pedido={pedido}
             config={config}
+            podeEditar={podeEditar}
           />
         </div>
       </div>
 
-      <div className="p-3 sm:p-6">
+      <div className="anim-pagina p-3 sm:p-6">
         <div id="pagamento" className="no-print mx-auto mb-4 max-w-[210mm] scroll-mt-52">
           <PagamentoOrcamento key={pedido.revisao ?? 0} id={pedido.id} finalizado={pedido.status_pagamento === "finalizado"} status={pedido.status_pagamento} forma={pedido.forma_pagamento} revisao={pedido.revisao ?? 0} valor={pedido.valor_total} pago={valorPago(pedido)} restante={valorRestante(pedido)} previsao={pedido.previsao_recebimento} pagamentos={pedido.pagamentos} />
           {pedido.status_pagamento === "finalizado" && <p className="mt-2 text-sm text-slate-600">Pagamento confirmado por: {pedido.finalizado_por?.nome ?? "Não informado"}</p>}

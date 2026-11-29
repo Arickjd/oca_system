@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CartProvider } from "@/lib/cart";
+import { FeedbackProvider } from "@/components/FeedbackToast";
 import { obterSessao } from "@/lib/auth-servidor";
 
 export const metadata: Metadata = {
@@ -30,7 +31,9 @@ export default async function RootLayout({
   return (
     <html lang="pt-BR">
       <body className="antialiased">
-        <CartProvider key={sessao?.usuario.id ?? "visitante"} usuarioId={sessao?.usuario.id ?? null}>{children}</CartProvider>
+        <FeedbackProvider>
+          <CartProvider key={sessao?.usuario.id ?? "visitante"} usuarioId={sessao?.usuario.id ?? null}>{children}</CartProvider>
+        </FeedbackProvider>
       </body>
     </html>
   );

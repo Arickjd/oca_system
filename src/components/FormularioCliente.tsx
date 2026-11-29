@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { Cliente } from "@/lib/types";
+import { useFeedback } from "./FeedbackToast";
 
-const campo = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-amber-500";
+const campo = "mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-slate-900";
 
 export function FormularioCliente({ cliente }: { cliente?: Cliente }) {
   const router = useRouter();
+  const { avisar } = useFeedback();
   const editando = Boolean(cliente);
   const [nome, setNome] = useState(cliente?.nome ?? "");
   const [telefone, setTelefone] = useState(cliente?.telefone ?? "");
@@ -28,6 +30,7 @@ export function FormularioCliente({ cliente }: { cliente?: Cliente }) {
       });
       const dados = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(dados.error || "Não foi possível salvar o cliente.");
+      avisar(editando ? "Dados do cliente atualizados." : "Cliente cadastrado com sucesso.");
       router.push(`/clientes/${dados.id}`);
       router.refresh();
     } catch (error) {
