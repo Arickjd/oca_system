@@ -32,14 +32,14 @@ export function ListaOrcamentos({ pedidos, retorno, vendas = false, admin = fals
           </svg>
         </span>
         <h2 className="mt-3 font-semibold text-slate-900">
-          {vendas ? "Nenhuma venda neste período" : parcial ? "Nenhum recebimento parcial pendente" : "Nenhum orçamento pendente neste período"}
+          {vendas ? "Nenhuma venda neste período" : parcial ? "Nenhum recebimento parcial pendente" : "Nenhum orçamento em aberto"}
         </h2>
         <p className="mt-1 max-w-sm text-sm text-slate-500">
           {vendas
             ? "Escolha outro período para consultar as vendas finalizadas."
             : parcial
               ? "Orçamentos com pagamento parcial aparecem aqui até a quitação."
-              : "Escolha outro período ou crie um novo orçamento."}
+              : "Crie um novo orçamento para começar."}
         </p>
         <Link
           href={vendas || parcial ? "/orcamentos" : "/produtos"}

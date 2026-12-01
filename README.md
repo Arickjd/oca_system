@@ -141,7 +141,7 @@ antes de usar o cadastro; no modo JSON local nada precisa ser feito.
 - Os registros brutos preservam campos adicionais e JSON extenso em partes numeradas. Os contadores são texto para preservar precisão. As datas visíveis usam Brasília e o JSON preserva os timestamps originais. A exportação exige login e não inclui variáveis de ambiente ou credenciais externas ao banco. Não há restauração/importação automática por esse botão.
 - `npm run test:exportacao` confere o arquivo gerado com dados fictícios. Nenhuma migração de banco é necessária.
 
-- `/orcamentos` mostra somente pagamentos pendentes, com Hoje e seleção de outros dias com pendências e respectivas quantidades.
+- `/orcamentos` mostra todos os orçamentos com pagamento pendente por padrão; os filtros são **Hoje**, **Esta semana** e **Este mês**, por data de criação. “Ver todos” remove o filtro.
 - `/vendas` mostra somente pagamentos finalizados, com Hoje, Últimos 7 dias e intervalo personalizado.
 - `/relatorios` concentra indicadores, gráfico diário de quantidades e geração dos PDFs. Pendentes aparecem em âmbar; vendas finalizadas em verde. Os valores e o gráfico usam o mesmo filtro dos PDFs. O mesmo filtro de período vale para Vendas por usuário e para o detalhamento em `/relatorios/vendas-por-usuario`, sem seleção de período separada.
 - Os filtros continuam usando a data de criação do orçamento no horário de Brasília, inclusive em Vendas. Últimos 7 dias inclui hoje e os seis dias anteriores.
