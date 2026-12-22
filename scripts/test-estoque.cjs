@@ -153,8 +153,9 @@ async function modoPostgres() {
   process.env.DATABASE_URL = "postgres://test-only";
   try {
     for (const query of schema) await pg.exec(query);
+    delete globalThis.__ocaPgPool;
     const store = criarLoader(process.cwd(), {
-      "@neondatabase/serverless": { neon: () => ({ query: async (query, params) => (await pg.query(query, params)).rows }) },
+      pg: { Pool: class { async query(query, params) { return pg.query(query, params); } } },
     })("src/lib/postgres.ts");
     const db = criarLoader(process.cwd(), { "./postgres": store })("src/lib/db.ts");
     await exercitar(db, { modo: "postgres" });

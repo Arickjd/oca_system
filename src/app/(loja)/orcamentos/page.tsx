@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPedidos } from "@/lib/db";
+import { getPedidosAbertos } from "@/lib/db";
 import { FiltroOrcamentosAbertos, type FiltroAberto } from "@/components/FiltroOrcamentosAbertos";
 import { ListaOrcamentos } from "@/components/ListaOrcamentos";
 import { CartaoResumo } from "@/components/CartaoResumo";
@@ -17,7 +17,7 @@ export default async function OrcamentosPage({ searchParams }: { searchParams: P
   const filtro: FiltroAberto | undefined =
     periodoParam === "hoje" || periodoParam === "semana-atual" || periodoParam === "mes" ? periodoParam : undefined;
   const periodo = filtro ? resolverPeriodo({ periodo: filtro }, agora) : undefined;
-  const todos = await getPedidos();
+  const todos = await getPedidosAbertos();
   const { abertos } = separarHistorico(todos);
   const pedidos = periodo
     ? filtrarPeriodo(abertos, periodo)

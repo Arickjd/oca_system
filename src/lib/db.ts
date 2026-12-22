@@ -117,6 +117,9 @@ export async function criarCategoria(nome: string): Promise<Categoria> {
 /* ------------------------------- Clientes ------------------------------ */
 
 export async function getClientes(): Promise<Cliente[]> {
+  if (postgres.usarPostgres()) {
+    return (await postgres.listarAtivos<Cliente>("clientes")).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
   const clientes = await readData<Cliente[]>("clientes.json", []);
   return clientes.filter(c => !c.excluido_em).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
@@ -229,6 +232,7 @@ export async function excluirCategoria(id: string): Promise<boolean> {
 }
 
 export async function getProdutos(): Promise<Produto[]> {
+  if (postgres.usarPostgres()) return postgres.listarAtivos<Produto>("produtos");
   return (await readData<Produto[]>("produtos.json", [])).filter(p => !p.excluido_em);
 }
 
@@ -301,6 +305,7 @@ export async function registrarAuditoria(evento: Omit<EventoAuditoria, "id" | "e
 
 // Mais recentes primeiro; o limite evita carregar o histórico inteiro na home.
 export async function getAuditoria(limite = 100): Promise<EventoAuditoria[]> {
+  if (postgres.usarPostgres()) return postgres.listarAuditoria(limite);
   const eventos = await readData<EventoAuditoria[]>("auditoria.json", []);
   return [...eventos].sort((a, b) => b.em.localeCompare(a.em)).slice(0, Math.max(1, limite));
 }
@@ -459,9 +464,20 @@ export async function criarProduto(input: Pick<Produto, "nome" | "preco_pack" | 
 }
 
 export async function getPedidos(): Promise<Pedido[]> {
+  if (postgres.usarPostgres()) {
+    return (await postgres.listarAtivos<Pedido>("pedidos")).sort((a, b) => b.numero - a.numero);
+  }
   const pedidos = await readData<Pedido[]>("pedidos.json", []);
   // mais recentes primeiro
   return pedidos.filter(p => !p.excluido_em).sort((a, b) => b.numero - a.numero);
+}
+
+// Apenas orçamentos em aberto e parciais — usado pelo cabeçalho em todas as páginas.
+export async function getPedidosAbertos(): Promise<Pedido[]> {
+  if (postgres.usarPostgres()) {
+    return (await postgres.listarPedidosAbertos()).sort((a, b) => b.numero - a.numero);
+  }
+  return (await getPedidos()).filter(p => p.status_pagamento !== "finalizado");
 }
 
 export async function getPedido(id: string): Promise<Pedido | undefined> {

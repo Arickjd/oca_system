@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPedidos } from "@/lib/db";
+import { getPedidosAbertos } from "@/lib/db";
 import { ListaOrcamentos } from "@/components/ListaOrcamentos";
 import { CartaoResumo } from "@/components/CartaoResumo";
 import { separarHistorico } from "@/lib/historicoOrcamentos";
@@ -9,7 +9,7 @@ import { formatBRL } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function RecebimentoParcialPage() {
-  const todos = await getPedidos();
+  const todos = await getPedidosAbertos();
   const { parciais } = separarHistorico(todos);
   // Quem tem prazo aparece primeiro, do mais urgente para o mais distante.
   const pedidos = [...parciais].sort((a, b) =>

@@ -1,7 +1,8 @@
-import { neon } from "@neondatabase/serverless";
+import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 import type { Pedido } from "./types";
 import type { SnapshotBanco } from "./snapshotBanco";
 import type { MovimentoEstoque } from "./estoque";
+import type { EventoAuditoria } from "./auditoria";
 
 export function usarPostgres() {
   if (process.env.DATABASE_URL) return true;
@@ -11,14 +12,65 @@ export function usarPostgres() {
   return false;
 }
 
-function sql() {
-  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não configurada.");
-  return neon(process.env.DATABASE_URL);
+const globalPool = globalThis as typeof globalThis & {
+  __ocaPgPool?: { url: string; pool: Pool };
+};
+
+export function montarConfigPool(connectionString: string): PoolConfig {
+  const envSsl = process.env.DATABASE_SSL?.trim().toLowerCase();
+  let usarSsl = false;
+  let urlLimpa = connectionString;
+
+  try {
+    const parsed = new URL(connectionString);
+    const sslMode = parsed.searchParams.get("sslmode")?.toLowerCase();
+    const hostExternoSsl = /(neon\.tech|supabase\.co|amazonaws\.com|render\.com)$/i.test(parsed.hostname);
+
+    if (envSsl === "false" || envSsl === "0" || sslMode === "disable") {
+      usarSsl = false;
+    } else if (envSsl === "true" || envSsl === "1" || hostExternoSsl || (sslMode && sslMode !== "disable")) {
+      usarSsl = true;
+    }
+
+    if (usarSsl && sslMode && process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "true") {
+      // Remove sslmode da string para o objeto `ssl` abaixo controlar certificados autoassinados (Coolify/proxies).
+      parsed.searchParams.delete("sslmode");
+      urlLimpa = parsed.toString();
+    }
+  } catch {
+    usarSsl = envSsl === "true" || envSsl === "1";
+  }
+
+  return {
+    connectionString: urlLimpa,
+    max: Math.max(1, Number(process.env.DATABASE_POOL_MAX) || 10),
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    ...(usarSsl
+      ? { ssl: { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED === "true" } }
+      : {}),
+  };
+}
+
+function obterPool(): Pool {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL não configurada.");
+  if (globalPool.__ocaPgPool && globalPool.__ocaPgPool.url === url) {
+    return globalPool.__ocaPgPool.pool;
+  }
+  const pool = new Pool(montarConfigPool(url));
+  globalPool.__ocaPgPool = { url, pool };
+  return pool;
+}
+
+async function queryRows<T extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]): Promise<T[]> {
+  const result = await obterPool().query<T>(text, params);
+  return result.rows;
 }
 
 // A coleção config já existe; as tentativas usam IDs próprios, sem afetar a configuração principal.
 export async function registrarTentativaLogin(chave: string, agora: number, janela: number, limite: number) {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     INSERT INTO oca_registros (colecao, id, dados)
     VALUES ('config', $1, jsonb_build_object('quantidade', 1, 'ate', $2::bigint + $3::bigint))
     ON CONFLICT (colecao, id) DO UPDATE SET dados = CASE
@@ -32,12 +84,44 @@ export async function registrarTentativaLogin(chave: string, agora: number, jane
 }
 
 export async function limparTentativasLogin(chave: string) {
-  await sql().query("DELETE FROM oca_registros WHERE colecao = 'config' AND id = $1 AND id LIKE 'auth-tentativas:%'", [chave]);
+  await queryRows("DELETE FROM oca_registros WHERE colecao = 'config' AND id = $1 AND id LIKE 'auth-tentativas:%'", [chave]);
 }
 
 export async function listar<T>(colecao: string): Promise<T[]> {
-  const rows = await sql().query("SELECT dados FROM oca_registros WHERE colecao = $1", [colecao]);
+  const rows = await queryRows("SELECT dados FROM oca_registros WHERE colecao = $1", [colecao]);
   return rows.map(row => row.dados as T);
+}
+
+// Filtra exclusões lógicas no próprio SQL para evitar tráfego desnecessário.
+export async function listarAtivos<T>(colecao: string): Promise<T[]> {
+  const rows = await queryRows(
+    "SELECT dados FROM oca_registros WHERE colecao = $1 AND dados->>'excluido_em' IS NULL",
+    [colecao],
+  );
+  return rows.map(row => row.dados as T);
+}
+
+// Carrega apenas orçamentos em aberto e parciais (usado no cabeçalho em todas as telas).
+export async function listarPedidosAbertos(): Promise<Pedido[]> {
+  const rows = await queryRows(`
+    SELECT dados FROM oca_registros
+    WHERE colecao = 'pedidos'
+      AND dados->>'excluido_em' IS NULL
+      AND dados->>'status_pagamento' IS DISTINCT FROM 'finalizado'
+  `, []);
+  return rows.map(row => row.dados as Pedido);
+}
+
+// Aplica ordenação e limite direto no SQL para nunca baixar todo o histórico de auditoria.
+export async function listarAuditoria(limite = 100): Promise<EventoAuditoria[]> {
+  const max = Math.max(1, Math.trunc(limite));
+  const rows = await queryRows(`
+    SELECT dados FROM oca_registros
+    WHERE colecao = 'auditoria'
+    ORDER BY dados->>'em' DESC, id DESC
+    LIMIT $1
+  `, [max]);
+  return rows.map(row => row.dados as EventoAuditoria);
 }
 
 /* ------------------------------- Estoque ------------------------------- */
@@ -46,7 +130,7 @@ export async function listar<T>(colecao: string): Promise<T[]> {
 // carregado inteiro para a memória da função (padrão listar() não serve aqui).
 export async function listarMovimentosEstoque(filtro: { produtoId?: string; limite?: number; antes?: string }): Promise<MovimentoEstoque[]> {
   const limite = Math.min(200, Math.max(1, Math.trunc(filtro.limite ?? 50)));
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     SELECT dados FROM oca_registros
     WHERE colecao = 'estoque_movimentos'
       AND ($1::text IS NULL OR dados->>'produto_id' = $1)
@@ -59,7 +143,7 @@ export async function listarMovimentosEstoque(filtro: { produtoId?: string; limi
 
 // Saldos atuais lidos numa única instrução (sem dados de catálogo extensos).
 export async function saldosEstoque(): Promise<Map<string, number>> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     SELECT id, (dados->>'estoque_atual')::numeric AS saldo FROM oca_registros
     WHERE colecao = 'produtos' AND dados->>'estoque_atual' IS NOT NULL AND dados->>'excluido_em' IS NULL
   `, []);
@@ -80,7 +164,7 @@ export async function aplicarMovimentosEstoque(
     const ultimo = [...movimentos].reverse().find(m => m.produto_id === id)!;
     return [id, ultimo.saldo_apos];
   }));
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     WITH alvo AS (
       SELECT id, dados FROM oca_registros
       WHERE colecao = 'produtos' AND id = ANY($1::text[]) AND dados->>'excluido_em' IS NULL
@@ -105,7 +189,7 @@ export async function aplicarMovimentosEstoque(
 
 // Movimento manual (entrada/ajuste/perda) de um único produto, atômico.
 export async function aplicarMovimentoManual(movimento: MovimentoEstoque, esperado: number | null): Promise<boolean> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     WITH alvo AS (
       SELECT id, dados FROM oca_registros
       WHERE colecao = 'produtos' AND id = $1 AND dados->>'excluido_em' IS NULL
@@ -127,17 +211,16 @@ export async function aplicarMovimentoManual(movimento: MovimentoEstoque, espera
 
 // Soma do ledger por produto, para reconciliação saldo × histórico.
 export async function somaLedgerEstoque(): Promise<Map<string, number>> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     SELECT dados->>'produto_id' AS produto_id, SUM((dados->>'quantidade')::numeric) AS soma
     FROM oca_registros WHERE colecao = 'estoque_movimentos' GROUP BY 1
   `, []);
   return new Map(rows.map(row => [row.produto_id as string, Number(row.soma)]));
 }
 
-
 export async function lerBancoCompleto(): Promise<SnapshotBanco> {
   // Uma única instrução lê as duas tabelas na mesma visão consistente do banco.
-  const rows = await sql().query(`SELECT jsonb_build_object(
+  const rows = await queryRows(`SELECT jsonb_build_object(
     'registros', (SELECT COALESCE(jsonb_agg(jsonb_build_object('colecao', colecao, 'id', id, 'dados', dados) ORDER BY colecao, id), '[]'::jsonb) FROM oca_registros),
     'contadores', (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'valor', valor::text) ORDER BY id), '[]'::jsonb) FROM oca_contadores),
     'gerado_em', CURRENT_TIMESTAMP, 'origem', 'postgres'
@@ -146,18 +229,18 @@ export async function lerBancoCompleto(): Promise<SnapshotBanco> {
 }
 
 export async function buscar<T>(colecao: string, id: string): Promise<T | undefined> {
-  const rows = await sql().query("SELECT dados FROM oca_registros WHERE colecao = $1 AND id = $2", [colecao, id]);
+  const rows = await queryRows("SELECT dados FROM oca_registros WHERE colecao = $1 AND id = $2", [colecao, id]);
   return rows[0]?.dados as T | undefined;
 }
 
 export async function inserir<T extends { id: string }>(colecao: string, dados: T): Promise<T> {
-  const rows = await sql().query("INSERT INTO oca_registros (colecao, id, dados) VALUES ($1, $2, $3::jsonb) RETURNING dados",
+  const rows = await queryRows("INSERT INTO oca_registros (colecao, id, dados) VALUES ($1, $2, $3::jsonb) RETURNING dados",
     [colecao, dados.id, JSON.stringify(dados)]);
   return rows[0].dados as T;
 }
 
 export async function atualizar<T>(colecao: string, id: string, patch: object): Promise<T | undefined> {
-  const rows = await sql().query("UPDATE oca_registros SET dados = dados || $3::jsonb WHERE colecao = $1 AND id = $2 AND dados->>'excluido_em' IS NULL RETURNING dados",
+  const rows = await queryRows("UPDATE oca_registros SET dados = dados || $3::jsonb WHERE colecao = $1 AND id = $2 AND dados->>'excluido_em' IS NULL RETURNING dados",
     [colecao, id, JSON.stringify(patch)]);
   return rows[0]?.dados as T | undefined;
 }
@@ -168,7 +251,7 @@ export async function excluirProduto(id: string): Promise<boolean> {
 }
 
 export async function finalizarPagamento(id: string, patch: object, revisao?: number): Promise<Pedido | undefined> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     UPDATE oca_registros SET dados = dados || $2::jsonb || jsonb_build_object('revisao', COALESCE((dados->>'revisao')::integer, 0) + 1)
     WHERE colecao = 'pedidos' AND id = $1
       AND dados->>'excluido_em' IS NULL
@@ -183,17 +266,17 @@ type ProdutoExcluido = { id: string; excluido_em: string };
 
 // Move todos os produtos de uma categoria para outra (usado ao excluir a categoria).
 export async function moverProdutosParaCategoria(de: string, para: string) {
-  await sql().query(
+  await queryRows(
     "UPDATE oca_registros SET dados = jsonb_set(dados, '{categoria_id}', to_jsonb($2::text)) WHERE colecao = 'produtos' AND dados->>'categoria_id' = $1",
     [de, para]);
 }
 
 export async function remover(colecao: string, id: string) {
-  await sql().query("DELETE FROM oca_registros WHERE colecao = $1 AND id = $2", [colecao, id]);
+  await queryRows("DELETE FROM oca_registros WHERE colecao = $1 AND id = $2", [colecao, id]);
 }
 
 export async function editarPedido(id: string, patch: object, revisao: number, permitirVenda = false): Promise<Pedido | undefined> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     UPDATE oca_registros SET dados = dados || $2::jsonb
     WHERE colecao = 'pedidos' AND id = $1 AND dados->>'excluido_em' IS NULL
       AND ($4::boolean OR dados->>'status_pagamento' IS DISTINCT FROM 'finalizado')
@@ -205,7 +288,7 @@ export async function editarPedido(id: string, patch: object, revisao: number, p
 
 // Exclusão lógica sem alterar o contador de orçamentos.
 export async function excluirPedido(id: string, permitirVenda = false): Promise<boolean> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     UPDATE oca_registros SET dados = dados || jsonb_build_object('excluido_em', $2::text)
     WHERE colecao = 'pedidos' AND id = $1 AND dados->>'excluido_em' IS NULL
       AND ($3::boolean OR dados->>'status_pagamento' IS DISTINCT FROM 'finalizado')
@@ -214,9 +297,9 @@ export async function excluirPedido(id: string, permitirVenda = false): Promise<
   return rows.length > 0;
 }
 
-// O contador e o orçamento são gravados atomicamente, mesmo entre várias funções Vercel.
+// O contador e o orçamento são gravados atomicamente, mesmo entre várias instâncias.
 export async function inserirPedido(dados: Pedido): Promise<Pedido> {
-  const rows = await sql().query(`
+  const rows = await queryRows(`
     WITH proximo AS (
       INSERT INTO oca_contadores (id, valor) VALUES ('pedidos', 1)
       ON CONFLICT (id) DO UPDATE SET valor = oca_contadores.valor + 1

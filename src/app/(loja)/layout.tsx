@@ -1,7 +1,7 @@
 import { SiteHeader } from "@/components/SiteHeader";
 import { CartBar } from "@/components/CartBar";
 import { getConfig } from "@/lib/config";
-import { getPedidos } from "@/lib/db";
+import { getPedidosAbertos } from "@/lib/db";
 import { separarHistorico } from "@/lib/historicoOrcamentos";
 import { avisosRecebimento } from "@/lib/avisos";
 import { exigirSessao } from "@/lib/auth-servidor";
@@ -16,8 +16,7 @@ export default async function LojaLayout({
   children: React.ReactNode;
 }) {
   const { usuario } = await exigirSessao();
-  const config = await getConfig();
-  const pedidos = await getPedidos();
+  const [config, pedidos] = await Promise.all([getConfig(), getPedidosAbertos()]);
   const { abertos, parciais } = separarHistorico(pedidos);
   return (
     <div className="min-h-dvh flex flex-col">

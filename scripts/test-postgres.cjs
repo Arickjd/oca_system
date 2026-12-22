@@ -24,11 +24,12 @@ async function main() {
     }
     await importar();
     function load() {
+      delete globalThis.__ocaPgPool;
       const filename = path.join(process.cwd(), "src/lib/postgres.ts");
       const mod = new Module(filename, module);
       mod.filename = filename; mod.paths = module.paths;
-      mod.require = name => name === "@neondatabase/serverless"
-        ? { neon: () => ({ query: async (query, params) => (await db.query(query, params)).rows }) }
+      mod.require = name => name === "pg"
+        ? { Pool: class { async query(query, params) { return db.query(query, params); } } }
         : require(name);
       return fs.readFile(filename, "utf8").then(source => {
         mod._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
@@ -190,12 +191,20 @@ async function main() {
     assert.ok(snapshotBanco.registros.some(r => r.colecao === "produtos" && r.dados.excluido_em));
     assert.equal(snapshotBanco.registros.length, (await db.query("SELECT COUNT(*)::integer AS n FROM oca_registros")).rows[0].n);
     assert.ok(snapshotBanco.contadores.some(c => c.id === "pedidos" && typeof c.valor === "string"));
+    // Otimizações SQL: pedidos abertos exclui finalizados/excluídos e auditoria respeita limite.
+    const abertosPg = await store.listarPedidosAbertos();
+    assert.ok(abertosPg.every(p => p.status_pagamento !== "finalizado" && !p.excluido_em));
+    assert.equal((await store.listarAuditoria(1)).length, 1);
+    // Configuração de Pool: rede interna Coolify sem SSL; Neon / sslmode=require com SSL.
+    assert.equal(store.montarConfigPool("postgres://postgres:senha@oca-database:5432/postgres").ssl, undefined);
+    assert.deepEqual(store.montarConfigPool("postgres://user:pass@ep-x.neon.tech/neondb?sslmode=require").ssl, { rejectUnauthorized: false });
+    assert.equal(store.montarConfigPool("postgres://user:pass@1.2.3.4:5432/oca?sslmode=disable").ssl, undefined);
     const vercel = process.env.VERCEL;
     try {
       delete process.env.DATABASE_URL; process.env.VERCEL = "1";
       assert.throws(() => store.usarPostgres(), /DATABASE_URL/);
     } finally { if (vercel === undefined) delete process.env.VERCEL; else process.env.VERCEL = vercel; }
-    console.log("OK: importação, edição, concorrência, exclusão, sequência após excluir todos, nova instância e configuração Vercel.");
+    console.log("OK: importação, edição, concorrência, exclusão, sequência após excluir todos, nova instância, pool pg e configuração Vercel.");
   } finally {
     await db.close();
     if (previous === undefined) delete process.env.DATABASE_URL; else process.env.DATABASE_URL = previous;

@@ -38,3 +38,12 @@ next-env.d.ts
 
 # Log de auditoria (dados locais de execução)
 /data/auditoria.json
+/data/notas_fiscais.json
+/data/perfis_fiscais.json
+/data/config_fiscal.json
+
+# Arquivos fiscais privados e backups locais
+/gitignore/
+*.pfx
+*.p12
+*.key

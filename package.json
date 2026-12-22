@@ -7,7 +7,9 @@
   },
   "overrides": {
     "postcss": "8.5.31",
-    "exceljs": { "uuid": "^11.1.1" }
+    "exceljs": {
+      "uuid": "^11.1.1"
+    }
   },
   "description": "OCA Distribuidora - Sistema de orçamentos e pedidos (mobile-first)",
   "scripts": {
@@ -31,12 +33,12 @@
     "test:clientes": "node scripts/test-clientes.cjs"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.2.0",
     "exceljs": "^4.4.0",
     "jose": "^6.2.13",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "next": "^15.5.28",
+    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -44,6 +46,7 @@
     "@electric-sql/pglite": "^0.5.10",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.10.7",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.7",
     "@types/react-dom": "^19.0.3",
     "tailwindcss": "^4.0.0",

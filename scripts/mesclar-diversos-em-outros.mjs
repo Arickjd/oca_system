@@ -43,25 +43,29 @@ async function local() {
 }
 
 async function postgres() {
-  const { neon } = await import("@neondatabase/serverless");
-  const sql = neon(process.env.DATABASE_URL);
-  const categorias = (await sql.query("SELECT id, dados FROM oca_registros WHERE colecao = 'categorias'"))
-    .map(row => ({ id: row.id, nome: row.dados?.nome }));
-  let outros = categorias.find(c => mesmoNome(c.nome, OUTROS));
-  const diversos = categorias.find(c => mesmoNome(c.nome, DIVERSOS));
-  if (!outros) {
-    outros = { id: randomUUID(), nome: OUTROS };
-    const dados = { id: outros.id, nome: OUTROS, ativo: true, created_at: new Date().toISOString() };
-    await sql.query("INSERT INTO oca_registros (colecao, id, dados) VALUES ('categorias', $1, $2::jsonb)",
-      [outros.id, JSON.stringify(dados)]);
+  const { Pool } = await import("pg");
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const categorias = (await pool.query("SELECT id, dados FROM oca_registros WHERE colecao = 'categorias'"))
+      .rows.map(row => ({ id: row.id, nome: row.dados?.nome }));
+    let outros = categorias.find(c => mesmoNome(c.nome, OUTROS));
+    const diversos = categorias.find(c => mesmoNome(c.nome, DIVERSOS));
+    if (!outros) {
+      outros = { id: randomUUID(), nome: OUTROS };
+      const dados = { id: outros.id, nome: OUTROS, ativo: true, created_at: new Date().toISOString() };
+      await pool.query("INSERT INTO oca_registros (colecao, id, dados) VALUES ('categorias', $1, $2::jsonb)",
+        [outros.id, JSON.stringify(dados)]);
+    }
+    const movimento = (await pool.query(`
+      UPDATE oca_registros SET dados = jsonb_set(dados, '{categoria_id}', to_jsonb($1::text))
+      WHERE colecao = 'produtos' AND COALESCE(dados->>'categoria_id', '') IN ('', $2::text)
+      RETURNING id
+    `, [outros.id, diversos?.id ?? ""])).rows;
+    if (diversos) await pool.query("DELETE FROM oca_registros WHERE colecao = 'categorias' AND id = $1", [diversos.id]);
+    return { movidos: movimento.length, removida: Boolean(diversos), outros: outros.id };
+  } finally {
+    await pool.end();
   }
-  const movimento = await sql.query(`
-    UPDATE oca_registros SET dados = jsonb_set(dados, '{categoria_id}', to_jsonb($1::text))
-    WHERE colecao = 'produtos' AND COALESCE(dados->>'categoria_id', '') IN ('', $2::text)
-    RETURNING id
-  `, [outros.id, diversos?.id ?? ""]);
-  if (diversos) await sql.query("DELETE FROM oca_registros WHERE colecao = 'categorias' AND id = $1", [diversos.id]);
-  return { movidos: movimento.length, removida: Boolean(diversos), outros: outros.id };
 }
 
 const usarPostgres = Boolean(process.env.DATABASE_URL);
