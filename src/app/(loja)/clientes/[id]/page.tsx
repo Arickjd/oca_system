@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { exigirSessao } from "@/lib/auth-servidor";
 import { getCliente, getPedidos } from "@/lib/db";
+import { corDoCliente, iniciaisCliente } from "@/lib/corCliente";
 import { formatBRL, formatData } from "@/lib/format";
 import { formasPagamento } from "@/lib/periodoOrcamentos";
 
@@ -26,13 +27,14 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
   const vendas = pedidos.filter(pedido => pedido.status_pagamento === "finalizado");
   const total = vendas.reduce((soma, pedido) => soma + pedido.valor_total, 0);
   const ultima = pedidos[0]?.created_at;
+  const cor = corDoCliente(cliente);
 
   return <section className="flex flex-col gap-5 pb-6">
     <div className="anim-entrada">
       <Link href="/clientes" className="text-sm underline text-slate-600">Voltar aos clientes</Link>
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-xl font-bold text-white">{cliente.nome[0]}</span>
+          <span className={`grid size-12 shrink-0 place-items-center rounded-2xl border text-base font-bold tracking-tight ${cor.avatar}`}>{iniciaisCliente(cliente.nome)}</span>
           <div>
             <h1 className="text-2xl font-bold leading-tight text-slate-900">{cliente.nome}</h1>
             <p className="mt-0.5 text-sm text-slate-500">{cliente.telefone || "Telefone não informado"}{cliente.documento ? ` · ${cliente.documento}` : ""}</p>

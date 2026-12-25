@@ -53,11 +53,14 @@ export interface PagamentoParcial {
   registrado_por?: { id: string; nome: string };
 }
 
+import type { CorCliente } from "./corCliente";
+
 export interface Cliente {
   id: string;
   nome: string;
   telefone: string;
   documento?: string;
+  cor?: CorCliente;
   observacao?: string;
   criado_por?: { id: string; nome: string };
   created_at: string;

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { Cliente } from "@/lib/types";
+import { corDoCliente, iniciaisCliente } from "@/lib/corCliente";
 
 // Campo de nome com sugestões de clientes cadastrados. O texto livre continua válido:
 // nem toda venda é de um cliente recorrente.
@@ -85,6 +86,8 @@ export function CampoNomeCliente({ id, valor, cliente, onChange, onSelecionar, o
     }
   }
 
+  const corVinculado = cliente ? corDoCliente(cliente) : null;
+
   return <div ref={container} className="relative">
     <input
       id={idCampo}
@@ -103,30 +106,34 @@ export function CampoNomeCliente({ id, valor, cliente, onChange, onSelecionar, o
       placeholder="Nome do cliente"
       className={inputClassName ?? "w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-amber-500"}
     />
-    {cliente && <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] font-medium text-emerald-800">
-      <span aria-hidden="true">●</span> Cliente cadastrado vinculado
-      <button type="button" onClick={onDesvincular} className="ml-0.5 underline decoration-emerald-700/50 hover:text-emerald-950">desvincular</button>
+    {cliente && corVinculado && <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-700">
+      <span aria-hidden="true" className={`grid size-5 place-items-center rounded-md border text-[9px] font-bold tracking-tight ${corVinculado.avatar}`}>{iniciaisCliente(cliente.nome)}</span>
+      <span>Cliente cadastrado vinculado</span>
+      <button type="button" onClick={onDesvincular} className="underline decoration-slate-400 hover:text-slate-950">desvincular</button>
     </p>}
     {aberto && !cliente && valor.trim().length >= 2 && <div id={listaId} role="listbox" aria-label="Clientes cadastrados" className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10">
       {carregando ? <p className="px-3 py-2 text-sm text-slate-500">Buscando clientes…</p>
         : erro ? <p className="px-3 py-2 text-sm text-red-700">{erro}</p>
-        : sugestoes.length ? sugestoes.map((sugestao, indice) => <button
-            key={sugestao.id}
-            id={`${listaId}-${indice}`}
-            type="button"
-            role="option"
-            aria-selected={indice === ativo}
-            onMouseEnter={() => setAtivo(indice)}
-            onMouseDown={event => event.preventDefault()}
-            onClick={() => selecionar(indice)}
-            className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${indice === ativo ? "bg-amber-50 text-slate-900" : "text-slate-700"}`}
-          >
-            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-slate-100 text-xs font-semibold text-slate-600">{sugestao.nome[0]}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{sugestao.nome}</span>
-              {(sugestao.telefone || sugestao.documento) && <span className="block truncate text-[11px] text-slate-500">{sugestao.telefone}{sugestao.telefone && sugestao.documento ? " · " : ""}{sugestao.documento}</span>}
-            </span>
-          </button>)
+        : sugestoes.length ? sugestoes.map((sugestao, indice) => {
+            const cor = corDoCliente(sugestao);
+            return <button
+              key={sugestao.id}
+              id={`${listaId}-${indice}`}
+              type="button"
+              role="option"
+              aria-selected={indice === ativo}
+              onMouseEnter={() => setAtivo(indice)}
+              onMouseDown={event => event.preventDefault()}
+              onClick={() => selecionar(indice)}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${indice === ativo ? "bg-amber-50 text-slate-900" : "text-slate-700"}`}
+            >
+              <span className={`grid size-7 shrink-0 place-items-center rounded-lg border text-[11px] font-bold tracking-tight ${cor.avatar}`}>{iniciaisCliente(sugestao.nome)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{sugestao.nome}</span>
+                {(sugestao.telefone || sugestao.documento) && <span className="block truncate text-[11px] text-slate-500">{sugestao.telefone}{sugestao.telefone && sugestao.documento ? " · " : ""}{sugestao.documento}</span>}
+              </span>
+            </button>;
+          })
         : <p className="px-3 py-2 text-sm text-slate-500">Nenhum cliente cadastrado. Continue com o nome digitado.</p>}
     </div>}
   </div>;

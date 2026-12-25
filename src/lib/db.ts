@@ -13,6 +13,7 @@ import type {
   Produto,
 } from "./types";
 import type { DadosCliente } from "./clientes";
+import { corAleatoriaCliente } from "./corCliente";
 import { valorPago, valorRestante } from "./pagamentos";
 import {
   MovimentoInvalido, validarMovimentoManual, saldoProduto, deltasDeEdicao,
@@ -134,11 +135,13 @@ export async function getCliente(id: string): Promise<Cliente | undefined> {
 }
 
 export async function criarCliente(input: DadosCliente & { criado_por?: Cliente["criado_por"] }): Promise<Cliente> {
+  const cor = input.cor ?? corAleatoriaCliente(await getClientes());
   const cliente: Cliente = {
     id: randomUUID(),
     nome: input.nome,
     telefone: input.telefone,
     documento: input.documento,
+    cor,
     observacao: input.observacao,
     criado_por: input.criado_por,
     created_at: new Date().toISOString(),
