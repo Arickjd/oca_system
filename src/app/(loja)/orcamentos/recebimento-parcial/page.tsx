@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPedidosAbertos } from "@/lib/db";
+import { getClientes, getPedidosAbertos } from "@/lib/db";
 import { ListaOrcamentos } from "@/components/ListaOrcamentos";
 import { CartaoResumo } from "@/components/CartaoResumo";
 import { separarHistorico } from "@/lib/historicoOrcamentos";
@@ -9,7 +9,7 @@ import { formatBRL } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function RecebimentoParcialPage() {
-  const todos = await getPedidosAbertos();
+  const [todos, clientes] = await Promise.all([getPedidosAbertos(), getClientes()]);
   const { parciais } = separarHistorico(todos);
   // Quem tem prazo aparece primeiro, do mais urgente para o mais distante.
   const pedidos = [...parciais].sort((a, b) =>
@@ -19,26 +19,25 @@ export default async function RecebimentoParcialPage() {
 
   return (
     <section className="flex flex-col gap-5 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7v5l3 2" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Financeiro</p>
-            <h1 className="text-2xl font-bold leading-tight text-slate-900">Recebimento parcial</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Orçamentos com parte recebida, aguardando quitação.</p>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs sm:size-11">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+            </span>
+            <h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">Recebimento parcial</h1>
           </div>
+          <Link
+            href="/orcamentos"
+            className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:px-4 sm:text-sm"
+          >
+            Ver todos
+          </Link>
         </div>
-        <Link
-          href="/orcamentos"
-          className="inline-flex min-h-10 items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-        >
-          Ver em aberto
-        </Link>
+        <p className="text-sm text-slate-500">Orçamentos com parte recebida, aguardando quitação.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
@@ -60,7 +59,7 @@ export default async function RecebimentoParcialPage() {
         />
       </div>
 
-      <ListaOrcamentos pedidos={pedidos} retorno="/orcamentos/recebimento-parcial" parcial />
+      <ListaOrcamentos pedidos={pedidos} clientes={clientes} retorno="/orcamentos/recebimento-parcial" parcial />
     </section>
   );
 }

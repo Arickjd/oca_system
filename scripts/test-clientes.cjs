@@ -13,15 +13,34 @@ async function main() {
     await fs.writeFile("data/produtos.json", "[]");
     const carregar = criarLoader(root, { "./postgres": { usarPostgres: () => false } });
     const db = carregar("src/lib/db.ts");
-    const { clienteCombina } = carregar("src/lib/clientes.ts");
+    const { clienteCombina, validarDadosCliente, ClienteInvalido } = carregar("src/lib/clientes.ts");
+    const { corDoCliente, ehCorClienteValida, iniciaisCliente, corAleatoriaCliente } = carregar("src/lib/corCliente.ts");
 
+    assert.equal(iniciaisCliente("Mercado São João"), "MS");
+    assert.equal(iniciaisCliente("Bar do Zé"), "BZ");
+    assert.equal(iniciaisCliente("Manin"), "MA");
+    assert.equal(iniciaisCliente("   "), "CL");
+    assert.equal(corDoCliente({ id: "legado-1" }).id, corDoCliente({ id: "legado-1" }).id, "cor determinística para cliente antigo");
+    assert.throws(() => validarDadosCliente({ nome: "Teste", cor: "vermelho" }), ClienteInvalido);
+    assert.equal(validarDadosCliente({ nome: "Teste", cor: "teal" }).cor, "teal");
+    assert.equal(validarDadosCliente({ nome: "Teste" }).cor, undefined);
+
+    assert.notEqual(corAleatoriaCliente([], () => 0), corAleatoriaCliente([], () => 0.99), "sorteio usa a aleatoriedade fornecida");
     const mercado = await db.criarCliente({
       nome: "Mercado São João", telefone: "(89) 99999-0000",
       documento: "12.345.678/0001-90", observacao: "Entrega pela manhã",
     });
     assert.ok(mercado.id);
     assert.equal(mercado.nome, "Mercado São João");
-    assert.equal((await db.getClientes()).length, 1);
+    assert.ok(ehCorClienteValida(mercado.cor), "primeiro cliente recebe uma cor pastel válida ao cadastrar");
+    assert.notEqual(corAleatoriaCliente([mercado], () => 0), mercado.cor, "sorteio evita repetir a cor já usada");
+
+    const padaria = await db.criarCliente({
+      nome: "Padaria Central", telefone: "", documento: "", observacao: "",
+    });
+    assert.ok(ehCorClienteValida(padaria.cor), "segundo cliente recebe uma cor pastel válida");
+    assert.notEqual(padaria.cor, mercado.cor, "segundo cliente recebe cor diferente automaticamente");
+    assert.equal((await db.getClientes()).length, 2);
     assert.equal((await db.getCliente(mercado.id)).telefone, "(89) 99999-0000");
     assert.equal(await db.getCliente("nao-existe"), undefined);
 
@@ -35,6 +54,12 @@ async function main() {
       documento: mercado.documento, observacao: "Entregar após as 10h",
     });
     assert.equal(atualizado.telefone, "(89) 98888-1111");
+    assert.equal(atualizado.cor, mercado.cor, "preserva a cor quando não enviada na edição");
+    const comNovaCor = await db.atualizarCliente(mercado.id, {
+      nome: "Mercado São João", telefone: "(89) 98888-1111",
+      documento: mercado.documento, cor: "emerald", observacao: "Entregar após as 10h",
+    });
+    assert.equal(comNovaCor.cor, "emerald", "permite trocar a cor do cliente");
     assert.equal((await db.getCliente(mercado.id)).observacao, "Entregar após as 10h");
     assert.equal(await db.atualizarCliente("nao-existe", {
       nome: "X", telefone: "", documento: "", observacao: "",
@@ -56,9 +81,10 @@ async function main() {
     assert.ok(snapshot.registros.some(r => r.colecao === "clientes" && r.id === mercado.id));
 
     const arquivo = JSON.parse(await fs.readFile("data/clientes.json", "utf8"));
-    assert.equal(arquivo.length, 1);
+    assert.equal(arquivo.length, 2);
     assert.equal(arquivo[0].nome, "Mercado São João");
-    console.log("OK: clientes cadastram, atualizam, buscam sem acento e vinculam orçamentos; vendas avulsas ficam sem vínculo.");
+    assert.equal(arquivo[0].cor, "emerald");
+    console.log("OK: clientes cadastram com cores pastéis, atualizam, buscam sem acento e vinculam orçamentos; vendas avulsas ficam sem vínculo.");
   } finally {
     process.chdir(root);
     await fs.rm(temp, { recursive: true, force: true });

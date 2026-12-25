@@ -13,6 +13,7 @@ import type {
   Produto,
 } from "./types";
 import type { DadosCliente } from "./clientes";
+import { corAleatoriaCliente } from "./corCliente";
 import { valorPago, valorRestante } from "./pagamentos";
 import {
   MovimentoInvalido, validarMovimentoManual, saldoProduto, deltasDeEdicao,
@@ -22,7 +23,12 @@ import {
 export { MovimentoInvalido } from "./estoque";
 import { dataValida, diaLocal } from "./periodoOrcamentos";
 import { formatBRL } from "./format";
-import type { EventoAuditoria } from "./auditoria";
+import {
+  filtrarAuditoriaLocal,
+  type EventoAuditoria,
+  type FiltroAuditoria,
+  type ResultadoAuditoria,
+} from "./auditoria";
 
 // PostgreSQL quando DATABASE_URL estiver configurada; JSON apenas para uso local.
 // Na Vercel, uma configuração ausente interrompe a operação em vez de perder dados.
@@ -134,11 +140,13 @@ export async function getCliente(id: string): Promise<Cliente | undefined> {
 }
 
 export async function criarCliente(input: DadosCliente & { criado_por?: Cliente["criado_por"] }): Promise<Cliente> {
+  const cor = input.cor ?? corAleatoriaCliente(await getClientes());
   const cliente: Cliente = {
     id: randomUUID(),
     nome: input.nome,
     telefone: input.telefone,
     documento: input.documento,
+    cor,
     observacao: input.observacao,
     criado_por: input.criado_por,
     created_at: new Date().toISOString(),
@@ -308,6 +316,12 @@ export async function getAuditoria(limite = 100): Promise<EventoAuditoria[]> {
   if (postgres.usarPostgres()) return postgres.listarAuditoria(limite);
   const eventos = await readData<EventoAuditoria[]>("auditoria.json", []);
   return [...eventos].sort((a, b) => b.em.localeCompare(a.em)).slice(0, Math.max(1, limite));
+}
+
+export async function consultarAuditoria(filtro: FiltroAuditoria = {}): Promise<ResultadoAuditoria> {
+  if (postgres.usarPostgres()) return postgres.consultarAuditoria(filtro);
+  const eventos = await readData<EventoAuditoria[]>("auditoria.json", []);
+  return filtrarAuditoriaLocal(eventos, filtro);
 }
 
 /* ------------------------------- Estoque ------------------------------- */

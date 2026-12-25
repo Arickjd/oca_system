@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Cliente } from "@/lib/types";
 import { clienteCombina } from "@/lib/clientes";
+import { corDoCliente, iniciaisCliente } from "@/lib/corCliente";
 import { formatBRL } from "@/lib/format";
 
 export interface ClienteResumo extends Cliente {
@@ -93,42 +94,45 @@ export function ListaClientes({
         </div>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2">
-          {filtrados.map((cliente, indice) => (
-            <Link
-              key={cliente.id}
-              href={`/clientes/${cliente.id}`}
-              style={{ animationDelay: `${Math.min(indice, 8) * 30}ms` }}
-              className="anim-entrada group flex flex-col rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
-            >
-              <div className="flex items-start gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 font-semibold text-slate-700 transition group-hover:bg-slate-900 group-hover:text-white">
-                  {cliente.nome[0]}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <strong className="block truncate text-sm text-slate-900">{cliente.nome}</strong>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">
-                    {cliente.telefone || "Telefone não informado"}
-                    {cliente.documento ? ` · ${cliente.documento}` : ""}
-                  </p>
+          {filtrados.map((cliente, indice) => {
+            const cor = corDoCliente(cliente);
+            return (
+              <Link
+                key={cliente.id}
+                href={`/clientes/${cliente.id}`}
+                style={{ animationDelay: `${Math.min(indice, 8) * 30}ms` }}
+                className={`anim-entrada group flex flex-col rounded-2xl border p-4 shadow-xs transition duration-150 hover:-translate-y-0.5 hover:shadow-md ${cor.card}`}
+              >
+                <div className="flex items-start gap-3">
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-xl border text-xs font-bold tracking-tight transition ${cor.avatar}`}>
+                    {iniciaisCliente(cliente.nome)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <strong className="block truncate text-sm text-slate-900">{cliente.nome}</strong>
+                    <p className="mt-0.5 truncate text-xs text-slate-600">
+                      {cliente.telefone || "Telefone não informado"}
+                      {cliente.documento ? ` · ${cliente.documento}` : ""}
+                    </p>
+                  </div>
+                  <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700">
+                    →
+                  </span>
                 </div>
-                <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700">
-                  →
-                </span>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-2 text-xs">
-                <span className="text-slate-500">
-                  {cliente.pedidos
-                    ? `${cliente.pedidos} ${cliente.pedidos === 1 ? "orçamento" : "orçamentos"}`
-                    : "Sem compras registradas"}
-                </span>
-                {cliente.vendas ? (
-                  <strong className="tabular-nums text-slate-900">{formatBRL(cliente.total)}</strong>
-                ) : (
-                  <span className="text-slate-400">—</span>
-                )}
-              </div>
-            </Link>
-          ))}
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-black/10 pt-2 text-xs">
+                  <span className="text-slate-600">
+                    {cliente.pedidos
+                      ? `${cliente.pedidos} ${cliente.pedidos === 1 ? "orçamento" : "orçamentos"}`
+                      : "Sem compras registradas"}
+                  </span>
+                  {cliente.vendas ? (
+                    <strong className="tabular-nums text-slate-900">{formatBRL(cliente.total)}</strong>
+                  ) : (
+                    <span className="text-slate-400">—</span>
+                  )}
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useCart } from "@/lib/cart";
 import { formatBRL } from "@/lib/format";
 import { dataCurta } from "@/lib/periodoOrcamentos";
@@ -14,6 +14,62 @@ const tomPrazo = {
   proximo: "text-amber-700",
   futuro: "text-slate-500",
 } as const;
+
+function AbasOrcamentos({ pathname, contagens }: {
+  pathname: string; contagens?: { abertos: number; parciais: number };
+}) {
+  const searchParams = useSearchParams();
+  const periodo = searchParams.get("periodo");
+  const filtroAbertos = pathname === "/orcamentos" && searchParams.get("situacao") === "abertos";
+  const filtroParcial = pathname.startsWith("/orcamentos/recebimento-parcial");
+
+  const hrefAbertos = filtroAbertos
+    ? (periodo ? `/orcamentos?periodo=${encodeURIComponent(periodo)}` : "/orcamentos")
+    : (periodo ? `/orcamentos?situacao=abertos&periodo=${encodeURIComponent(periodo)}` : "/orcamentos?situacao=abertos");
+
+  const abas = [
+    {
+      href: hrefAbertos,
+      nome: "Em aberto",
+      quantidade: contagens?.abertos ?? 0,
+      ativo: filtroAbertos,
+      titulo: filtroAbertos ? "Remover filtro e ver todos os orçamentos" : "Filtrar somente orçamentos em aberto",
+    },
+    {
+      href: filtroParcial ? "/orcamentos" : "/orcamentos/recebimento-parcial",
+      nome: "Recebimento parcial",
+      quantidade: contagens?.parciais ?? 0,
+      ativo: filtroParcial,
+      titulo: filtroParcial ? "Remover filtro e ver todos os orçamentos" : "Filtrar somente recebimentos parciais",
+    },
+  ];
+
+  return (
+    <nav aria-label="Filtrar situação dos orçamentos" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-none sm:overflow-visible">
+      {abas.map(aba => (
+        <Link
+          key={aba.nome}
+          href={aba.href}
+          title={aba.titulo}
+          aria-current={aba.ativo ? "page" : undefined}
+          className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-semibold transition sm:px-2.5 sm:text-xs ${
+            aba.ativo ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+          }`}
+        >
+          {aba.nome}
+          <span
+            aria-label={`${aba.quantidade} ${aba.nome}`}
+            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+              aba.ativo ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+            }`}
+          >
+            {aba.quantidade}
+          </span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 export function SiteHeader({ usuario, admin, contagens, avisos = [] }: {
   usuario: string; admin: boolean; contagens?: { abertos: number; parciais: number }; avisos?: AvisoRecebimento[];
@@ -47,11 +103,6 @@ export function SiteHeader({ usuario, admin, contagens, avisos = [] }: {
       window.removeEventListener("keydown", aoTeclar);
     };
   }, [abrirAvisos]);
-
-  const abas = [
-    { href: "/orcamentos", nome: "Em aberto", quantidade: contagens?.abertos ?? 0, ativo: pathname === "/orcamentos" },
-    { href: "/orcamentos/recebimento-parcial", nome: "Recebimento parcial", quantidade: contagens?.parciais ?? 0, ativo: pathname.startsWith("/orcamentos/recebimento-parcial") },
-  ];
 
   const links = [
     { href: "/orcamentos", nome: "Orçamentos", ativo: pathname === "/orcamentos" || pathname.startsWith("/orcamentos/") || pathname.startsWith("/orcamento/") },
@@ -133,28 +184,9 @@ export function SiteHeader({ usuario, admin, contagens, avisos = [] }: {
 
       <div className="mx-auto flex max-w-3xl items-center gap-2 border-t border-slate-100 px-3 py-1.5 text-slate-500 sm:gap-3">
         {mostrarAbas && (
-          <nav aria-label="Situação dos orçamentos" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-none sm:overflow-visible">
-            {abas.map(aba => (
-              <Link
-                key={aba.href}
-                href={aba.href}
-                aria-current={aba.ativo ? "page" : undefined}
-                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[11px] font-semibold transition sm:px-2.5 sm:text-xs ${
-                  aba.ativo ? "bg-slate-900 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                {aba.nome}
-                <span
-                  aria-label={`${aba.quantidade} ${aba.nome}`}
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    aba.ativo ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
-                  }`}
-                >
-                  {aba.quantidade}
-                </span>
-              </Link>
-            ))}
-          </nav>
+          <Suspense fallback={null}>
+            <AbasOrcamentos pathname={pathname} contagens={contagens} />
+          </Suspense>
         )}
         {mostrarAvisos && (
           <button

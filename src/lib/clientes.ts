@@ -1,4 +1,5 @@
 import { textoCombina } from "./busca";
+import { ehCorClienteValida, type CorCliente } from "./corCliente";
 import type { Cliente } from "./types";
 
 export class ClienteInvalido extends Error {}
@@ -7,6 +8,7 @@ export interface DadosCliente {
   nome: string;
   telefone: string;
   documento: string;
+  cor?: CorCliente;
   observacao: string;
 }
 
@@ -24,7 +26,12 @@ export function validarDadosCliente(body: unknown): DadosCliente {
   if (telefone.length > 30) throw new ClienteInvalido("O telefone deve ter até 30 caracteres.");
   if (documento.length > 20) throw new ClienteInvalido("O documento deve ter até 20 caracteres.");
   if (observacao.length > 500) throw new ClienteInvalido("A observação deve ter até 500 caracteres.");
-  return { nome, telefone, documento, observacao };
+  let cor: CorCliente | undefined;
+  if (b.cor !== undefined && b.cor !== "") {
+    if (!ehCorClienteValida(b.cor)) throw new ClienteInvalido("Selecione uma cor válida para o cliente.");
+    cor = b.cor;
+  }
+  return { nome, telefone, documento, observacao, ...(cor ? { cor } : {}) };
 }
 
 export function clienteCombina(cliente: Pick<Cliente, "nome" | "telefone" | "documento">, consulta: string) {
