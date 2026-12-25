@@ -1,0 +1,275 @@
+.pagina {
+  min-height: 100dvh;
+  background: #f1f5f9;
+  padding: 16px 12px 40px;
+}
+
+.cupom {
+  box-sizing: border-box;
+  width: 72mm;
+  max-width: 100%;
+  margin: 20px auto 0;
+  padding: 3.5mm 3mm 4mm;
+  background: #fff;
+  color: #000;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.08);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.cupom p {
+  margin: 0;
+}
+
+.cabecalho {
+  text-align: center;
+  break-inside: avoid;
+}
+
+.logo {
+  display: block;
+  width: 34mm;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 4px;
+  filter: grayscale(1) contrast(1.15);
+}
+
+.endereco {
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.faixaTitulo {
+  margin: 8px 0 0;
+  padding: 5px 6px;
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.meta {
+  margin-top: 8px;
+  padding: 6px 0;
+  border-top: 1px dashed #000;
+  border-bottom: 1.5px solid #000;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  break-inside: avoid;
+}
+
+.metaLinha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.metaRotulo {
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.03em;
+}
+
+.secao {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed #000;
+}
+
+.secaoSemBorda {
+  margin-top: 10px;
+}
+
+.tituloSecao {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.formasLista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.linha {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.linha > :last-child {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.linhaSecundaria {
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.caixaTotal {
+  margin-top: 9px;
+  padding: 7px 8px;
+  border: 1.5px solid #000;
+  break-inside: avoid;
+}
+
+.totalRotulo {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.totalValor {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.totalSub {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.resumoLista {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dotted #000;
+  display: flex;
+  flex-direction: column;
+  gap: 2.5px;
+  break-inside: avoid;
+}
+
+.avisoAberto {
+  margin-top: 8px;
+  padding: 5px 7px;
+  border: 1px dashed #000;
+  break-inside: avoid;
+}
+
+.avisoTitulo {
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.itens {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  break-inside: avoid;
+}
+
+.itemDesc {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 700;
+}
+
+.itemForma {
+  flex-shrink: 0;
+  font-size: 9.5px;
+  font-weight: 400;
+}
+
+.itemValor {
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 700;
+}
+
+.legendaParcial {
+  margin-top: 5px;
+  font-size: 9.5px;
+  font-weight: 400;
+}
+
+.vazio {
+  padding: 6px 0;
+  font-size: 10.5px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.rodape {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1.5px solid #000;
+  text-align: center;
+  break-inside: avoid;
+}
+
+.assinaturaLinha {
+  margin: 22px 4mm 4px;
+  border-top: 1px solid #000;
+}
+
+.assinaturaNome {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rodapeNota {
+  margin-top: 4px;
+  font-size: 9.5px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+@media print {
+  .pagina {
+    min-height: 0;
+    padding: 0;
+    background: #fff;
+  }
+
+  /* Largura útil da TM-T20X (71,9 mm): 72 mm evita reescala pelo driver. */
+  .cupom {
+    width: 72mm;
+    max-width: none;
+    margin: 0;
+    padding: 2mm;
+    border: none;
+    box-shadow: none;
+  }
+}

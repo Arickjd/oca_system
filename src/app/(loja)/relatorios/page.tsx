@@ -3,10 +3,12 @@ import { getPedidos } from "@/lib/db";
 import { formatBRL } from "@/lib/format";
 import { FiltroOrcamentos } from "@/components/FiltroOrcamentos";
 import { RelatorioOrcamentos } from "@/components/RelatorioOrcamentos";
+import { RelatorioCaixaDiario } from "@/components/RelatorioCaixaDiario";
 import { RelatorioProdutos } from "@/components/RelatorioProdutos";
 import { GraficoOrcamentos } from "@/components/GraficoOrcamentos";
 import { ExportarBanco } from "@/components/ExportarBanco";
-import { resolverPeriodo, filtrarPeriodo, resumoPeriodo, dataCurta } from "@/lib/periodoOrcamentos";
+import { resolverPeriodo, filtrarPeriodo, resumoPeriodo, dataCurta, diaLocal } from "@/lib/periodoOrcamentos";
+import { resumoCaixaDiario } from "@/lib/caixaDiario";
 import { exigirSessao } from "@/lib/auth-servidor";
 import { resumoLucroVendas } from "@/lib/historicoOrcamentos";
 import { VendasPorUsuario } from "@/components/VendasPorUsuario";
@@ -33,6 +35,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const resumo = resumoPeriodo(pedidos);
   const admin = usuario.papel === "admin";
   const lucro = admin ? resumoLucroVendas(pedidos) : null;
+  const diaCaixa = periodo.inicio === periodo.fim ? periodo.inicio : diaLocal(new Date());
+  const caixaDiario = resumoCaixaDiario(todosPedidos, usuario, diaCaixa);
 
   return (
     <section className="flex min-w-0 flex-col gap-5 pb-6">
@@ -48,6 +52,8 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
         </div>
         <p className="text-sm text-slate-500">Indicadores e documentos do período selecionado.</p>
       </div>
+
+      <RelatorioCaixaDiario resumo={caixaDiario} />
 
       <FiltroOrcamentos key={`${periodo.tipo}-${periodo.inicio}-${periodo.fim}`} periodo={periodo} destino="/relatorios" />
 
