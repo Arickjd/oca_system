@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getPedidos } from "@/lib/db";
+import { getClientes, getPedidos } from "@/lib/db";
 import { ListaOrcamentos } from "@/components/ListaOrcamentos";
 import { FiltroOrcamentos } from "@/components/FiltroOrcamentos";
 import { CartaoResumo } from "@/components/CartaoResumo";
@@ -25,7 +25,8 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
     );
   }
   const { usuario } = await exigirSessao();
-  const { vendas } = separarHistorico(await getPedidos());
+  const [todos, clientes] = await Promise.all([getPedidos(), getClientes()]);
+  const { vendas } = separarHistorico(todos);
   const pedidos = filtrarPeriodo(vendas, periodo);
   const consulta = new URLSearchParams({ periodo: periodo.tipo });
   if (periodo.tipo === "personalizado") {
@@ -37,26 +38,25 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
 
   return (
     <section className="flex flex-col gap-5 pb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs">
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-              <path d="M3 3v18h18" />
-              <path d="M7 15v-4M12 15V7M17 15v-6" />
-            </svg>
-          </span>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Financeiro</p>
-            <h1 className="text-2xl font-bold leading-tight text-slate-900">Vendas</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Orçamentos com pagamento finalizado.</p>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs sm:size-11">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+                <path d="M3 3v18h18" />
+                <path d="M7 15v-4M12 15V7M17 15v-6" />
+              </svg>
+            </span>
+            <h1 className="truncate text-xl font-bold leading-tight text-slate-900 sm:text-2xl">Vendas</h1>
           </div>
+          <Link
+            href="/produtos?modo=venda"
+            className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98] sm:min-h-11 sm:px-4 sm:py-2.5 sm:text-sm"
+          >
+            + Venda direta
+          </Link>
         </div>
-        <Link
-          href="/produtos?modo=venda"
-          className="inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.98]"
-        >
-          + Venda direta
-        </Link>
+        <p className="text-sm text-slate-500">Orçamentos com pagamento finalizado.</p>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <CartaoResumo rotulo="Vendas finalizadas" valor={String(pedidos.length)} detalhe={pedidos.length === 1 ? "venda no período" : "vendas no período"} icone="M20 6 9 17l-5-5" tom="sky" atraso={40} />
@@ -66,7 +66,7 @@ export default async function VendasPage({ searchParams }: { searchParams: Promi
       <p className="text-sm font-medium text-slate-600">
         {dataCurta(periodo.inicio)}{periodo.inicio !== periodo.fim && ` a ${dataCurta(periodo.fim)}`} · {pedidos.length} {pedidos.length === 1 ? "venda" : "vendas"}
       </p>
-      <ListaOrcamentos pedidos={pedidos} retorno={retorno} vendas admin={usuario.papel === "admin"} />
+      <ListaOrcamentos pedidos={pedidos} clientes={clientes} retorno={retorno} vendas admin={usuario.papel === "admin"} />
     </section>
   );
 }

@@ -36,18 +36,17 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
 
   return (
     <section className="flex min-w-0 flex-col gap-5 pb-6">
-      <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-            <path d="M14 2v6h6M8 13h8M8 17h5" />
-          </svg>
-        </span>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Análise</p>
-          <h1 className="text-2xl font-bold leading-tight text-slate-900">Relatórios</h1>
-          <p className="mt-0.5 text-sm text-slate-500">Indicadores e documentos do período selecionado.</p>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white shadow-xs sm:size-11">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+              <path d="M14 2v6h6M8 13h8M8 17h5" />
+            </svg>
+          </span>
+          <h1 className="text-xl font-bold leading-tight text-slate-900 sm:text-2xl">Relatórios</h1>
         </div>
+        <p className="text-sm text-slate-500">Indicadores e documentos do período selecionado.</p>
       </div>
 
       <FiltroOrcamentos key={`${periodo.tipo}-${periodo.inicio}-${periodo.fim}`} periodo={periodo} destino="/relatorios" />
