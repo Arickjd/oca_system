@@ -80,6 +80,44 @@ async function main() {
     const snapshot = await db.lerBancoCompleto();
     assert.ok(snapshot.registros.some(r => r.colecao === "clientes" && r.id === mercado.id));
 
+    const {
+      filtrarPedidosClientePorPeriodo,
+      filtrarPedidosClientePorTipo,
+      resumoPedidosCliente,
+      mesesComRegistros,
+      formatarMesAno,
+    } = carregar("src/lib/historicoCliente.ts");
+
+    const historicoMock = [
+      { id: "h1", numero: 1, created_at: "2026-12-25T15:00:00Z", status_pagamento: "pendente", valor_total: 100, itens: [] },
+      { id: "h2", numero: 2, created_at: "2026-12-25T16:00:00Z", status_pagamento: "parcial", valor_total: 200, valor_pago: 60, itens: [] },
+      { id: "h3", numero: 3, created_at: "2026-12-10T14:00:00Z", status_pagamento: "finalizado", valor_total: 350, itens: [] },
+      { id: "h4", numero: 4, created_at: "2026-11-15T14:00:00Z", status_pagamento: "finalizado", valor_total: 80, itens: [] },
+    ];
+    assert.deepEqual([...mesesComRegistros(historicoMock)].sort(), ["2026-11", "2026-12"]);
+    assert.equal(formatarMesAno("2026-12"), "Dezembro de 2026");
+    assert.equal(formatarMesAno("2026-12", true), "Dez/2026");
+
+    const todosHist = filtrarPedidosClientePorPeriodo(historicoMock, { tipo: "todos" }, "2026-12-25");
+    assert.equal(todosHist.length, 4);
+    const resumoTodos = resumoPedidosCliente(todosHist);
+    assert.equal(resumoTodos.orcamentos.length, 2);
+    assert.equal(resumoTodos.vendas.length, 2);
+    assert.equal(resumoTodos.totalAReceber, 240, "100 pendente + 140 restante do parcial");
+    assert.equal(resumoTodos.totalComprado, 430);
+
+    const soHoje = filtrarPedidosClientePorPeriodo(historicoMock, { tipo: "hoje" }, "2026-12-25");
+    assert.equal(soHoje.length, 2);
+    assert.equal(resumoPedidosCliente(soHoje).totalAReceber, 240);
+    assert.equal(resumoPedidosCliente(soHoje).totalComprado, 0);
+
+    const soNov = filtrarPedidosClientePorPeriodo(historicoMock, { tipo: "mes", mes: "2026-11" }, "2026-12-25");
+    assert.equal(soNov.length, 1);
+    assert.equal(resumoPedidosCliente(soNov).totalComprado, 80);
+
+    assert.equal(filtrarPedidosClientePorTipo(todosHist, "orcamentos").length, 2);
+    assert.equal(filtrarPedidosClientePorTipo(todosHist, "vendas").length, 2);
+
     const arquivo = JSON.parse(await fs.readFile("data/clientes.json", "utf8"));
     assert.equal(arquivo.length, 2);
     assert.equal(arquivo[0].nome, "Mercado São João");
