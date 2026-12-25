@@ -2,7 +2,15 @@ import { Pool, type PoolConfig, type QueryResultRow } from "pg";
 import type { Pedido } from "./types";
 import type { SnapshotBanco } from "./snapshotBanco";
 import type { MovimentoEstoque } from "./estoque";
-import type { EventoAuditoria } from "./auditoria";
+import {
+  definicaoCategoriaAuditoria,
+  filtrarAuditoriaLocal,
+  limitesIsoDoPeriodo,
+  type CategoriaAuditoria,
+  type EventoAuditoria,
+  type FiltroAuditoria,
+  type ResultadoAuditoria,
+} from "./auditoria";
 
 export function usarPostgres() {
   if (process.env.DATABASE_URL) return true;
@@ -122,6 +130,100 @@ export async function listarAuditoria(limite = 100): Promise<EventoAuditoria[]> 
     LIMIT $1
   `, [max]);
   return rows.map(row => row.dados as EventoAuditoria);
+}
+
+function condicaoCategoriaAuditoriaSql(categoria: CategoriaAuditoria, params: unknown[]): string | null {
+  const def = definicaoCategoriaAuditoria(categoria);
+  if (def.prefixo) {
+    params.push(`${def.prefixo}%`);
+    return `dados->>'acao' LIKE $${params.length}`;
+  }
+  if (def.acoes?.length) {
+    const placeholders = def.acoes.map(acao => {
+      params.push(acao);
+      return `$${params.length}`;
+    });
+    return `dados->>'acao' IN (${placeholders.join(", ")})`;
+  }
+  return null;
+}
+
+// Consulta paginada e filtrada para a página completa de atividades (apenas admin).
+export async function consultarAuditoria(filtro: FiltroAuditoria = {}): Promise<ResultadoAuditoria> {
+  const porPagina = Math.min(100, Math.max(1, Math.trunc(filtro.porPagina ?? 50)));
+  const paginaPedida = Math.max(1, Math.trunc(filtro.pagina ?? 1));
+  const whereBase: string[] = ["colecao = 'auditoria'"];
+  const params: unknown[] = [];
+
+  if (filtro.categoria) {
+    const cond = condicaoCategoriaAuditoriaSql(filtro.categoria, params);
+    if (cond) whereBase.push(cond);
+  }
+  if (filtro.inicio && filtro.fim) {
+    const { inicioIso, fimExclusivoIso } = limitesIsoDoPeriodo(filtro.inicio, filtro.fim);
+    params.push(inicioIso, fimExclusivoIso);
+    whereBase.push(`dados->>'em' >= $${params.length - 1} AND dados->>'em' < $${params.length}`);
+  }
+
+  const sqlBase = whereBase.join(" AND ");
+  const busca = filtro.busca?.trim() ?? "";
+
+  // Busca tolerante a acentos aplica o mesmo motor do restante do app no subconjunto já filtrado no SQL.
+  if (busca) {
+    const rows = await queryRows(`
+      SELECT dados FROM oca_registros
+      WHERE ${sqlBase}
+      ORDER BY dados->>'em' DESC, id DESC
+    `, params);
+    return filtrarAuditoriaLocal(rows.map(row => row.dados as EventoAuditoria), { ...filtro, porPagina, pagina: paginaPedida });
+  }
+
+  const contagemRows = await queryRows(`
+    SELECT dados->'usuario'->>'id' AS uid, COUNT(*)::integer AS total
+    FROM oca_registros
+    WHERE ${sqlBase}
+    GROUP BY dados->'usuario'->>'id'
+  `, params);
+
+  const porUsuario: Record<string, number> = {};
+  let totalGeral = 0;
+  for (const row of contagemRows) {
+    const uid = typeof row.uid === "string" ? row.uid : "";
+    const qtd = Number(row.total ?? 0);
+    if (uid) porUsuario[uid] = qtd;
+    totalGeral += qtd;
+  }
+
+  const usuarioId = filtro.usuarioId?.trim() || undefined;
+  const total = usuarioId ? (porUsuario[usuarioId] ?? 0) : totalGeral;
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = Math.min(paginaPedida, totalPaginas);
+  const offset = (pagina - 1) * porPagina;
+
+  const wherePagina = [...whereBase];
+  const paramsPagina = [...params];
+  if (usuarioId) {
+    paramsPagina.push(usuarioId);
+    wherePagina.push(`dados->'usuario'->>'id' = $${paramsPagina.length}`);
+  }
+  paramsPagina.push(porPagina, offset);
+
+  const rows = await queryRows(`
+    SELECT dados FROM oca_registros
+    WHERE ${wherePagina.join(" AND ")}
+    ORDER BY dados->>'em' DESC, id DESC
+    LIMIT $${paramsPagina.length - 1} OFFSET $${paramsPagina.length}
+  `, paramsPagina);
+
+  return {
+    eventos: rows.map(row => row.dados as EventoAuditoria),
+    total,
+    totalGeral,
+    porUsuario,
+    pagina,
+    porPagina,
+    totalPaginas,
+  };
 }
 
 /* ------------------------------- Estoque ------------------------------- */

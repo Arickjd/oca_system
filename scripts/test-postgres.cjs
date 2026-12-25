@@ -1,9 +1,6 @@
 const assert = require("node:assert/strict");
-const fs = require("node:fs/promises");
-const path = require("node:path");
-const Module = require("node:module");
-const ts = require("typescript");
 const { PGlite } = require("@electric-sql/pglite");
+const { criarLoader } = require("./load-ts.cjs");
 
 async function main() {
   const db = new PGlite();
@@ -25,16 +22,9 @@ async function main() {
     await importar();
     function load() {
       delete globalThis.__ocaPgPool;
-      const filename = path.join(process.cwd(), "src/lib/postgres.ts");
-      const mod = new Module(filename, module);
-      mod.filename = filename; mod.paths = module.paths;
-      mod.require = name => name === "pg"
-        ? { Pool: class { async query(query, params) { return db.query(query, params); } } }
-        : require(name);
-      return fs.readFile(filename, "utf8").then(source => {
-        mod._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
-        return mod.exports;
-      });
+      return Promise.resolve(criarLoader(process.cwd(), {
+        pg: { Pool: class { async query(query, params) { return db.query(query, params); } } },
+      })("src/lib/postgres.ts"));
     }
     let store = await load();
     await store.atualizar("produtos", produto.id, { nome: "Editado", preco_pack: 25 });
@@ -75,7 +65,6 @@ async function main() {
     await store.atualizar("produtos", produto.id, { nome: "Mudou novamente" });
     assert.equal((await store.buscar("pedidos", "pedido-0")).itens[0].produto_nome, "Snapshot");
     assert.equal(await store.atualizar("produtos", "inexistente", { nome: "x" }), undefined);
-    const { criarLoader } = require("./load-ts.cjs");
     const api = criarLoader(process.cwd(), {
       "./postgres": store,
       "node:fs": new Proxy({}, { get() { throw new Error("Acesso indevido ao disco em modo PostgreSQL"); } }),
@@ -191,10 +180,22 @@ async function main() {
     assert.ok(snapshotBanco.registros.some(r => r.colecao === "produtos" && r.dados.excluido_em));
     assert.equal(snapshotBanco.registros.length, (await db.query("SELECT COUNT(*)::integer AS n FROM oca_registros")).rows[0].n);
     assert.ok(snapshotBanco.contadores.some(c => c.id === "pedidos" && typeof c.valor === "string"));
-    // Otimizações SQL: pedidos abertos exclui finalizados/excluídos e auditoria respeita limite.
+    // Otimizações SQL: pedidos abertos exclui finalizados/excluídos e auditoria respeita limite/filtros/paginação.
     const abertosPg = await store.listarPedidosAbertos();
     assert.ok(abertosPg.every(p => p.status_pagamento !== "finalizado" && !p.excluido_em));
     assert.equal((await store.listarAuditoria(1)).length, 1);
+    await api.registrarAuditoria({ usuario: { id: "jairo", nome: "Jairo" }, acao: "pagamento.parcial", titulo: "Recebimento parcial", alvo: "Mercado Central #99", detalhes: [{ rotulo: "Valor", valor: "R$ 50,00" }] });
+    const consultaPg = await api.consultarAuditoria({ usuarioId: "jardel", porPagina: 1, pagina: 1 });
+    assert.ok(consultaPg.total >= 1);
+    assert.equal(consultaPg.eventos.length, 1);
+    assert.equal(consultaPg.eventos[0].usuario.id, "jardel");
+    assert.ok(consultaPg.porUsuario.jardel >= 1 && consultaPg.porUsuario.jairo >= 1);
+    const consultaPgPagamentos = await api.consultarAuditoria({ categoria: "pagamentos" });
+    assert.equal(consultaPgPagamentos.total, 1);
+    assert.equal(consultaPgPagamentos.eventos[0].acao, "pagamento.parcial");
+    const consultaPgBusca = await api.consultarAuditoria({ busca: "mercado central" });
+    assert.equal(consultaPgBusca.total, 1);
+    assert.equal(consultaPgBusca.eventos[0].usuario.id, "jairo");
     // Configuração de Pool: rede interna Coolify sem SSL; Neon / sslmode=require com SSL.
     assert.equal(store.montarConfigPool("postgres://postgres:senha@oca-database:5432/postgres").ssl, undefined);
     assert.deepEqual(store.montarConfigPool("postgres://user:pass@ep-x.neon.tech/neondb?sslmode=require").ssl, { rejectUnauthorized: false });

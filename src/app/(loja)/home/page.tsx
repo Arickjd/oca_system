@@ -148,7 +148,26 @@ export default async function HomePage() {
 
       {admin && (
         <section aria-label="Registro de atividades">
-          <AuditoriaLog eventos={eventos} />
+          <AuditoriaLog
+            eventos={eventos}
+            mostrarCategoria
+            acao={
+              <Link
+                href="/atividades"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-xs transition hover:border-slate-900 hover:bg-slate-900 hover:text-white active:scale-[0.98]"
+              >
+                Ver todos <span aria-hidden="true">→</span>
+              </Link>
+            }
+            rodape={
+              <Link
+                href="/atividades"
+                className="flex items-center justify-center gap-1.5 py-1 text-xs font-semibold text-slate-700 transition hover:text-slate-950"
+              >
+                Consultar todos os registros e filtros <span aria-hidden="true">→</span>
+              </Link>
+            }
+          />
         </section>
       )}
     </div>

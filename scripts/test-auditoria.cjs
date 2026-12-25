@@ -32,6 +32,8 @@ assert.ok(html.indexOf("Mercado X") < html.indexOf("Padaria Y"), "mais recente p
 assert.ok(html.includes('<span class="block text-sm font-semibold text-slate-900">Recebimento parcial - Mercado X #12</span>'), "operação, cliente e número no título");
 const vazio = renderToStaticMarkup(React.createElement(AuditoriaLog, { eventos: [] }));
 assert.ok(vazio.includes("Nenhuma ação registrada"));
+const agrupado = renderToStaticMarkup(React.createElement(AuditoriaLog, { eventos, agruparPorDia: true, mostrarCategoria: true, ocultarCabecalho: true }));
+assert.ok(agrupado.includes("16/11/2026") && agrupado.includes("2 ações") && agrupado.includes("Pagamento"), "agrupa por dia e exibe badge de categoria");
 console.log("ok componente");
 
 (async () => {
@@ -48,24 +50,50 @@ console.log("ok componente");
     await db.registrarAuditoria({ usuario: { id: "gisele", nome: "Gisele" }, acao: "produto.criado", titulo: "Produto criado", alvo: "Coca 2L", detalhes: [{ rotulo: "Preço", valor: "R$ 9,99" }] });
     await new Promise(resolve => setTimeout(resolve, 5));
     await db.registrarAuditoria({ usuario: { id: "jardel", nome: "Jardel" }, acao: "pagamento.parcial", titulo: "Recebimento parcial", alvo: "Orçamento #1", detalhes: [{ rotulo: "Valor recebido", valor: "R$ 4,00" }] });
+    await new Promise(resolve => setTimeout(resolve, 5));
+    await db.registrarAuditoria({ usuario: { id: "jairo", nome: "Jairo" }, acao: "pedido.excluido", titulo: "Orçamento excluído", alvo: "Mercado São João #2", detalhes: [{ rotulo: "Motivo", valor: "Cancelado" }] });
 
     const lista = await db.getAuditoria(10);
-    assert.equal(lista.length, 3);
-    assert.equal(lista[0].acao, "pagamento.parcial");
-    assert.equal(lista[2].acao, "pedido.criado");
+    assert.equal(lista.length, 4);
+    assert.equal(lista[0].acao, "pedido.excluido");
+    assert.equal(lista[3].acao, "pedido.criado");
     assert.ok(lista[0].em > lista[1].em && lista[1].em > lista[2].em);
-    assert.deepEqual(lista[2].detalhes[0], { rotulo: "Total", valor: "R$ 10,00" });
-    assert.equal(lista[1].usuario.nome, "Gisele");
+    assert.deepEqual(lista[3].detalhes[0], { rotulo: "Total", valor: "R$ 10,00" });
+    assert.equal(lista[2].usuario.nome, "Gisele");
     const dois = await db.getAuditoria(2);
     assert.equal(dois.length, 2);
-    assert.equal(dois[0].acao, "pagamento.parcial");
+    assert.equal(dois[0].acao, "pedido.excluido");
+
+    // Consulta filtrada por usuário, categoria, busca sem acento e paginação.
+    const porJairo = await db.consultarAuditoria({ usuarioId: "jairo" });
+    assert.equal(porJairo.total, 2);
+    assert.equal(porJairo.totalGeral, 4, "totalGeral preserva o total de todos os usuários para os contadores");
+    assert.equal(porJairo.porUsuario.jairo, 2);
+    assert.equal(porJairo.porUsuario.gisele, 1);
+    assert.equal(porJairo.porUsuario.jardel, 1);
+    assert.ok(porJairo.eventos.every(e => e.usuario.id === "jairo"));
+
+    const soExclusoes = await db.consultarAuditoria({ categoria: "exclusoes" });
+    assert.equal(soExclusoes.total, 1);
+    assert.equal(soExclusoes.eventos[0].acao, "pedido.excluido");
+
+    const buscaSemAcento = await db.consultarAuditoria({ busca: "sao joao" });
+    assert.equal(buscaSemAcento.total, 1);
+    assert.equal(buscaSemAcento.eventos[0].alvo, "Mercado São João #2");
+
+    const pagina2 = await db.consultarAuditoria({ porPagina: 2, pagina: 2 });
+    assert.equal(pagina2.total, 4);
+    assert.equal(pagina2.totalPaginas, 2);
+    assert.equal(pagina2.pagina, 2);
+    assert.equal(pagina2.eventos.length, 2);
+    assert.equal(pagina2.eventos[1].acao, "pedido.criado");
 
     const bruto = JSON.parse(await fsp.readFile("data/auditoria.json", "utf8"));
-    assert.equal(bruto.length, 3);
+    assert.equal(bruto.length, 4);
     assert.ok(bruto.every(evento => evento.id && evento.em && evento.titulo && evento.alvo));
   } finally {
     process.chdir(root);
     await fsp.rm(temp, { recursive: true, force: true });
   }
-  console.log("OK: auditoria registra, ordena, limita, persiste e mostra detalhes ao expandir.");
+  console.log("OK: auditoria registra, ordena, filtra, pagina, persiste e mostra detalhes ao expandir.");
 })().catch(error => { console.error(error); process.exit(1); });

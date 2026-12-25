@@ -23,7 +23,12 @@ import {
 export { MovimentoInvalido } from "./estoque";
 import { dataValida, diaLocal } from "./periodoOrcamentos";
 import { formatBRL } from "./format";
-import type { EventoAuditoria } from "./auditoria";
+import {
+  filtrarAuditoriaLocal,
+  type EventoAuditoria,
+  type FiltroAuditoria,
+  type ResultadoAuditoria,
+} from "./auditoria";
 
 // PostgreSQL quando DATABASE_URL estiver configurada; JSON apenas para uso local.
 // Na Vercel, uma configuração ausente interrompe a operação em vez de perder dados.
@@ -311,6 +316,12 @@ export async function getAuditoria(limite = 100): Promise<EventoAuditoria[]> {
   if (postgres.usarPostgres()) return postgres.listarAuditoria(limite);
   const eventos = await readData<EventoAuditoria[]>("auditoria.json", []);
   return [...eventos].sort((a, b) => b.em.localeCompare(a.em)).slice(0, Math.max(1, limite));
+}
+
+export async function consultarAuditoria(filtro: FiltroAuditoria = {}): Promise<ResultadoAuditoria> {
+  if (postgres.usarPostgres()) return postgres.consultarAuditoria(filtro);
+  const eventos = await readData<EventoAuditoria[]>("auditoria.json", []);
+  return filtrarAuditoriaLocal(eventos, filtro);
 }
 
 /* ------------------------------- Estoque ------------------------------- */
