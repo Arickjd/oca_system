@@ -31,7 +31,8 @@
     "test:busca": "node scripts/test-busca.cjs",
     "test:estoque": "node scripts/test-estoque.cjs",
     "test:clientes": "node scripts/test-clientes.cjs",
-    "test:caixa": "node scripts/test-caixa-diario.cjs"
+    "test:caixa": "node scripts/test-caixa-diario.cjs",
+    "test:atalhos": "node scripts/test-atalhos.cjs"
   },
   "dependencies": {
     "exceljs": "^4.4.0",
