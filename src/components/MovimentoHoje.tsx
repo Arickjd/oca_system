@@ -13,6 +13,21 @@ interface CartaoMovimento {
   barra: string;
 }
 
+function ValorOculto() {
+  return (
+    <span
+      aria-label="Valor oculto"
+      className="inline-flex h-[1.25em] items-center gap-1 align-middle"
+    >
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-400" />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-400" />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-400" />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-400" />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-slate-400" />
+    </span>
+  );
+}
+
 export function MovimentoHoje({
   usuarioId,
   ocultoInicial,
@@ -32,10 +47,11 @@ export function MovimentoHoje({
     const proximo = !oculto;
     setOculto(proximo);
     try {
-      const chave = `oca_ocultar_movimento_${usuarioId}`;
+      const chave = `oca_valores_home_${usuarioId}`;
+      // Cookie de sessão: mantém a escolha enquanto navega e volta para oculto ao reabrir o navegador.
       document.cookie = proximo
-        ? `${chave}=1; path=/; max-age=31536000; SameSite=Lax`
-        : `${chave}=0; path=/; max-age=0; SameSite=Lax`;
+        ? `${chave}=0; path=/; max-age=0; SameSite=Lax`
+        : `${chave}=1; path=/; SameSite=Lax`;
     } catch {
       /* ignore */
     }
@@ -48,13 +64,13 @@ export function MovimentoHoje({
           <h2 id="movimento-hoje" className="text-base font-bold text-slate-900">
             Movimento de hoje
           </h2>
-          {!oculto && <span className="text-[11px] text-slate-500">Horário de Brasília</span>}
+          <span className="text-[11px] text-slate-500">Horário de Brasília</span>
         </div>
         <button
           type="button"
           onClick={alternar}
-          aria-expanded={!oculto}
-          aria-controls="conteudo-movimento-hoje"
+          aria-pressed={!oculto}
+          aria-label={oculto ? "Mostrar valores em reais" : "Ocultar valores em reais"}
           className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-95"
         >
           {oculto ? (
@@ -79,69 +95,53 @@ export function MovimentoHoje({
         </button>
       </div>
 
-      {oculto ? (
-        <div
-          id="conteudo-movimento-hoje"
-          className="anim-dropdown flex items-center justify-between gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/80 px-4 py-3 text-xs text-slate-500"
-        >
-          <span>Movimentação do dia oculta.</span>
-          <button
-            type="button"
-            onClick={alternar}
-            className="font-semibold text-slate-700 underline hover:text-slate-900"
-          >
-            Exibir valores
-          </button>
-        </div>
-      ) : (
-        <div id="conteudo-movimento-hoje" className="anim-dropdown">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {itens.map(({ href, titulo, quantidade, valor, ponto, barra }) => (
-              <Link
-                key={href}
-                href={href}
-                className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:p-5"
-              >
-                <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${barra}`} />
-                <div className="flex min-h-8 items-start justify-between gap-2 text-xs font-semibold text-slate-600 sm:min-h-0 sm:text-sm">
-                  <span className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${ponto}`} />
-                    {titulo}
-                  </span>
-                  <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700">
-                    →
-                  </span>
-                </div>
-                <strong className="mt-2.5 text-2xl leading-none tabular-nums text-slate-900 sm:text-3xl">
-                  {quantidade}
-                </strong>
-                <span className="mt-1.5 text-xs font-medium tabular-nums text-slate-600 sm:text-sm">
-                  {formatBRL(valor)}
-                </span>
-              </Link>
-            ))}
-          </div>
-
-          {parciaisQuantidade > 0 && (
+      <div id="conteudo-movimento-hoje">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          {itens.map(({ href, titulo, quantidade, valor, ponto, barra }) => (
             <Link
-              href="/orcamentos/recebimento-parcial"
-              className="group mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-slate-300 hover:bg-slate-50"
+              key={href}
+              href={href}
+              className="group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 sm:p-5"
             >
-              <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber-600" />
-                <span className="truncate">
-                  <strong className="font-semibold text-slate-900">{parciaisQuantidade}</strong>{" "}
-                  {parciaisQuantidade === 1 ? "recebimento parcial aguardando quitação" : "recebimentos parciais aguardando quitação"}
+              <span aria-hidden="true" className={`absolute inset-y-0 left-0 w-1 ${barra}`} />
+              <div className="flex min-h-8 items-start justify-between gap-2 text-xs font-semibold text-slate-600 sm:min-h-0 sm:text-sm">
+                <span className="flex items-center gap-1.5">
+                  <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${ponto}`} />
+                  {titulo}
                 </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5 font-semibold tabular-nums text-slate-900">
-                {formatBRL(parciaisTotal)}
-                <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5">→</span>
+                <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-slate-700">
+                  →
+                </span>
+              </div>
+              <strong className="mt-2.5 text-2xl leading-none tabular-nums text-slate-900 sm:text-3xl">
+                {quantidade}
+              </strong>
+              <span className="mt-1.5 text-xs font-medium tabular-nums text-slate-600 sm:text-sm">
+                {oculto ? <ValorOculto /> : formatBRL(valor)}
               </span>
             </Link>
-          )}
+          ))}
         </div>
-      )}
+
+        {parciaisQuantidade > 0 && (
+          <Link
+            href="/orcamentos/recebimento-parcial"
+            className="group mt-2.5 flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm transition hover:border-slate-300 hover:bg-slate-50"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-slate-700">
+              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-amber-600" />
+              <span className="truncate">
+                <strong className="font-semibold text-slate-900">{parciaisQuantidade}</strong>{" "}
+                {parciaisQuantidade === 1 ? "recebimento parcial aguardando quitação" : "recebimentos parciais aguardando quitação"}
+              </span>
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5 font-semibold tabular-nums text-slate-900">
+              {oculto ? <ValorOculto /> : formatBRL(parciaisTotal)}
+              <span aria-hidden="true" className="text-slate-400 transition-transform group-hover:translate-x-0.5">→</span>
+            </span>
+          </Link>
+        )}
+      </div>
     </section>
   );
 }
