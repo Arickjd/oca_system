@@ -14,11 +14,14 @@ export function AtalhosTeclado() {
       if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
       const atalho = resolverAtalhoTeclado(event);
       if (!atalho) return;
-      event.preventDefault();
       const atual = `${window.location.pathname}${window.location.search}`;
-      if (atual !== atalho.destino) {
-        router.push(atalho.destino);
-      }
+      const jaNaVendaRapida =
+        atalho.tecla === "F2" &&
+        window.location.pathname === "/produtos" &&
+        new URLSearchParams(window.location.search).get("modo") === "venda";
+      if (atual === atalho.destino || jaNaVendaRapida) return;
+      event.preventDefault();
+      router.push(atalho.destino);
     }
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function CupomAcoes({ pedidoId, numero, finalizado }: { pedidoId: string; numero: number; finalizado: boolean }) {
   const [preparando, setPreparando] = useState(false);
@@ -9,6 +9,11 @@ export function CupomAcoes({ pedidoId, numero, finalizado }: { pedidoId: string;
   const [carregando, setCarregando] = useState(true);
   const [compartilhando, setCompartilhando] = useState(false);
   const [mensagem, setMensagem] = useState("");
+  const botaoImprimirRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    botaoImprimirRef.current?.focus();
+  }, [pedidoId]);
 
   // O PDF fica pronto antes do clique: o compartilhamento precisa do arquivo no gesto.
   useEffect(() => {
@@ -80,7 +85,7 @@ export function CupomAcoes({ pedidoId, numero, finalizado }: { pedidoId: string;
     <Link href={`/orcamento/${pedidoId}`} className="text-sm underline">{finalizado ? "Voltar à venda" : "Voltar ao orçamento"}</Link>
     <h2 className="mt-3 text-lg font-bold">Imprimir cupom de 80 mm</h2>
     <p className="mt-1 text-sm text-slate-500">Na janela de impressão: impressora térmica, papel <strong>80 × 297 mm</strong> (não 80 × 3276 mm), margens Nenhuma e escala 100%, sem cabeçalhos e rodapés. Se a impressora aceitar tamanho personalizado, use <strong>Imprimir ajustado ao conteúdo</strong> para a bobina ser cortada no fim do cupom.</p>
-    <button type="button" disabled={preparando} onClick={() => imprimir()} className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white disabled:opacity-50">{preparando ? "Preparando…" : "Imprimir cupom"}</button>
+    <button ref={botaoImprimirRef} type="button" autoFocus disabled={preparando} onClick={() => imprimir()} className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-50">{preparando ? "Preparando…" : "Imprimir cupom"}</button>
     <button type="button" disabled={preparando} onClick={() => imprimir(true)} className="mt-2 w-full text-center text-xs text-slate-500 underline disabled:opacity-50">Imprimir ajustado ao conteúdo (sem sobra)</button>
     <button type="button" disabled={!arquivo || compartilhando} onClick={compartilhar}
       className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-semibold text-white disabled:opacity-50">
