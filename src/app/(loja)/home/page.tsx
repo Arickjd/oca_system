@@ -38,7 +38,7 @@ export default async function HomePage() {
     getPedidos(),
     cookies(),
   ]);
-  const ocultoInicial = cookieStore.get(`oca_ocultar_movimento_${usuario.id}`)?.value === "1";
+  const ocultoInicial = cookieStore.get(`oca_valores_home_${usuario.id}`)?.value !== "1";
   const agora = new Date();
   const data = new Intl.DateTimeFormat("pt-BR", {
     timeZone: FUSO,

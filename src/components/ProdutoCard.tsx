@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useCart } from "@/lib/cart";
 import { formatBRL } from "@/lib/format";
 import { imagemDoProduto } from "@/lib/imagensProduto";
@@ -87,12 +88,26 @@ function WholesaleControl({
   );
 }
 
-export function ProdutoCard({ produto }: { produto: Produto }) {
+export function ProdutoCard({
+  produto,
+  focado = false,
+  onFocar,
+}: {
+  produto: Produto;
+  focado?: boolean;
+  onFocar?: () => void;
+}) {
   const { quantidadeDe, adicionar, definirQuantidade } = useCart();
+  const cardRef = useRef<HTMLDivElement>(null);
   const qtdPack = quantidadeDe(produto.id);
   // Saldo informativo: nunca bloqueia a venda (a baixa ocorre na efetivação).
   const saldo = saldoProduto(produto);
   const situacao = situacaoDoSaldo(saldo);
+
+  useEffect(() => {
+    if (!focado) return;
+    cardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focado]);
 
   const addPacote = () =>
     adicionar({
@@ -107,10 +122,15 @@ export function ProdutoCard({ produto }: { produto: Produto }) {
 
   return (
     <div
-      className={`flex flex-col justify-between gap-2 rounded-2xl border bg-white p-3.5 shadow-xs transition duration-150 ${
-        qtdPack > 0
-          ? "border-slate-900 ring-1 ring-slate-900/10"
-          : "border-slate-200 hover:border-slate-300"
+      ref={cardRef}
+      data-focado={focado ? "true" : undefined}
+      onClick={onFocar}
+      className={`scroll-mt-44 scroll-mb-24 flex flex-col justify-between gap-2 rounded-2xl border p-3.5 transition duration-150 ${
+        focado
+          ? "border-amber-500 bg-amber-50/45 shadow-md ring-2 ring-amber-500 ring-offset-2"
+          : qtdPack > 0
+            ? "border-slate-900 bg-white shadow-xs ring-1 ring-slate-900/10"
+            : "border-slate-200 bg-white shadow-xs hover:border-slate-300"
       }`}
     >
       <div className="flex gap-3">
@@ -171,6 +191,12 @@ export function ProdutoCard({ produto }: { produto: Produto }) {
           onAdd={addPacote}
           onChange={(q) => definirQuantidade(produto.id, q)}
         />
+        {focado && (
+          <p className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-100/90 px-2.5 py-1 text-[11px] font-semibold text-amber-950">
+            <span>Selecionado</span>
+            <span>{qtdPack > 0 ? "Enter +1 · Backspace −1" : "Enter para adicionar"}</span>
+          </p>
+        )}
       </div>
     </div>
   );
