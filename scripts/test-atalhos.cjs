@@ -11,11 +11,15 @@ const {
   indicePagamentoPorTecla,
 } = carregar("src/lib/navegacaoVendaRapida.ts");
 
+assert.equal(resolverAtalhoTeclado({ key: "F1" })?.destino, "/home");
+assert.equal(resolverAtalhoTeclado({ key: "f1" })?.destino, "/home");
 assert.equal(resolverAtalhoTeclado({ key: "F2" })?.destino, "/produtos?modo=venda");
 assert.equal(resolverAtalhoTeclado({ key: "f2" })?.destino, "/produtos?modo=venda");
 assert.equal(resolverAtalhoTeclado({ key: "F9" })?.destino, "/clientes");
 assert.equal(resolverAtalhoTeclado({ key: "f9" })?.destino, "/clientes");
 
+assert.equal(resolverAtalhoTeclado({ key: "F1", repeat: true }), undefined);
+assert.equal(resolverAtalhoTeclado({ key: "F1", ctrlKey: true }), undefined);
 assert.equal(resolverAtalhoTeclado({ key: "F2", repeat: true }), undefined);
 assert.equal(resolverAtalhoTeclado({ key: "F2", ctrlKey: true }), undefined);
 assert.equal(resolverAtalhoTeclado({ key: "F9", altKey: true }), undefined);

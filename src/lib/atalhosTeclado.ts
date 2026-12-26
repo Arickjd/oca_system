@@ -4,6 +4,7 @@ export interface AtalhoTeclado {
 }
 
 export const ATALHOS_TECLADO: readonly AtalhoTeclado[] = [
+  { tecla: "F1", destino: "/home" },
   { tecla: "F2", destino: "/produtos?modo=venda" },
   { tecla: "F9", destino: "/clientes" },
 ] as const;

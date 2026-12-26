@@ -10,7 +10,18 @@ export function AtalhosTeclado() {
 
   useEffect(() => {
     function aoTeclar(event: KeyboardEvent) {
-      if (event.defaultPrevented || pathname === "/") return;
+      if (pathname === "/") return;
+      if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+
+      const tecla = (event.key || "").toUpperCase();
+      // F1 funciona de qualquer lugar do app (inclusive com modal aberto) e bloqueia a ajuda do navegador.
+      if (tecla === "F1" || event.code === "F1") {
+        event.preventDefault();
+        if (!event.repeat && pathname !== "/home") router.push("/home");
+        return;
+      }
+
+      if (event.defaultPrevented) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
       const atalho = resolverAtalhoTeclado(event);
       if (!atalho) return;
@@ -23,8 +34,8 @@ export function AtalhosTeclado() {
       event.preventDefault();
       router.push(atalho.destino);
     }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
+    window.addEventListener("keydown", aoTeclar, { capture: true });
+    return () => window.removeEventListener("keydown", aoTeclar, { capture: true });
   }, [pathname, router]);
 
   return null;
