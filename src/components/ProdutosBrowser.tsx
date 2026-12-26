@@ -155,10 +155,18 @@ export function ProdutosBrowser({
           ativo instanceof HTMLTextAreaElement ||
           ativo instanceof HTMLSelectElement);
 
-      // F2 dentro da venda rápida abre a seleção de pagamento.
-      if (event.key.toUpperCase() === "F2" && !event.repeat && !event.shiftKey) {
+      // F3 dentro da venda rápida abre a seleção de pagamento; F2 devolve o foco para a busca.
+      const tecla = (event.key || "").toUpperCase();
+      if ((tecla === "F3" || event.code === "F3") && !event.shiftKey) {
         event.preventDefault();
-        abrirTelaPagamento();
+        event.stopPropagation();
+        if (!event.repeat) abrirTelaPagamento();
+        return;
+      }
+      if ((tecla === "F2" || event.code === "F2") && !event.shiftKey) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) focarBusca(true);
         return;
       }
 
@@ -251,8 +259,8 @@ export function ProdutosBrowser({
       }
     }
 
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
+    window.addEventListener("keydown", aoTeclar, { capture: true });
+    return () => window.removeEventListener("keydown", aoTeclar, { capture: true });
   }, [
     abrirPagamento,
     abrirTelaPagamento,
@@ -275,7 +283,7 @@ export function ProdutosBrowser({
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-emerald-400" />
             <span className="sm:hidden">Modo venda direta — escolha os itens e finalize.</span>
             <span className="hidden sm:inline">
-              Venda rápida — ↓ navegar · Enter +1 · Backspace −1 · F2 pagar
+              Venda rápida — ↓ navegar · Enter +1 · Backspace −1 · F3 pagar
             </span>
           </span>
           <div className="flex items-center gap-3">
@@ -285,7 +293,7 @@ export function ProdutosBrowser({
                 onClick={abrirTelaPagamento}
                 className="rounded-lg bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 transition hover:bg-emerald-400"
               >
-                Pagar (F2)
+                Pagar (F3)
               </button>
             )}
             <Link href="/produtos" className="shrink-0 font-semibold text-slate-300 underline hover:text-white">

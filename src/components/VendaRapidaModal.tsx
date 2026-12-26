@@ -153,6 +153,11 @@ export function VendaRapidaModal({
   useEffect(() => {
     function aoTeclar(event: KeyboardEvent) {
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      const tecla = (event.key || "").toUpperCase();
+      if (tecla === "F3" || event.code === "F3") {
+        event.preventDefault();
+        return;
+      }
 
       if (concluida) {
         if (imprimindo) {
@@ -228,8 +233,8 @@ export function VendaRapidaModal({
       }
     }
 
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
+    window.addEventListener("keydown", aoTeclar, { capture: true });
+    return () => window.removeEventListener("keydown", aoTeclar, { capture: true });
   }, [concluida, confirmar, enviando, formaSelecionada.valor, imprimindo, imprimirESair, indiceConcluida, irParaHome, onFechar]);
 
   return (
